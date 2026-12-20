@@ -9,7 +9,7 @@ public class DialogueSpeaker {
     private final Color accentColor;
 
     public DialogueSpeaker(String name, BufferedImage portrait, Color accentColor) {
-        this.name = name == null || name.trim().isEmpty() ? "Unknown" : name;
+        this.name = name == null ? "" : name.trim();
         this.portrait = portrait;
         this.accentColor = accentColor == null ? Color.WHITE : accentColor;
     }

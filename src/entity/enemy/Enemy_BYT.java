@@ -61,19 +61,19 @@ public class Enemy_BYT extends Enemy {
     private static final int EXECUTION_END = 100;
 
     private static final String[] TIER_TAUNTS = {
-            "You scratched me. The sea feels pebbles the same way.",
-            "Hm. Then let me hold you a little closer.",
-            "Still standing? How strange. Let me correct that.",
-            "Stop. You are making the story uncomfortable.",
-            "Enough. No more pretending this is a fight."
+            "So you were listening.",
+            "Your hands are fine. Watch your feet.",
+            "You're angry, and now you're rushing. You all do that.",
+            "Still standing. Hm.",
+            "Enough. I've seen what I needed."
     };
 
     private static final String[] HURT_TAUNTS = {
-            "There it is.",
-            "Count them. Your breaths, I mean.",
-            "You flinch so honestly.",
-            "Again. I like that sound.",
-            "Your body knows. Your hands are slower."
+            "You walked into that.",
+            "Is that it?",
+            "Pay attention.",
+            "That looked like it hurt.",
+            "Too slow."
     };
 
     private final DialogueSpeaker speaker = new DialogueSpeaker("BYT", null, new Color(190, 80, 230));

@@ -34,18 +34,30 @@ public final class NarrativeDirector {
     private final Map<String,java.util.function.BooleanSupplier> derived=new LinkedHashMap<>();
     public void registerFact(String id,java.util.function.BooleanSupplier value){derived.put(id,value);}
     private record Sight(java.util.function.Supplier<java.awt.Point> target,Runnable approach) {}
-    private static final int SIGHT_PAUSE=240, BLOCKED_TICKS=45;
+    private static final int SIGHT_PAUSE=240, BLOCKED_TICKS=45, FIGHT_SIGNAL_TICKS=105, FIGHT_SIGNAL_FADE=15;
     private final Map<String,Sight> sights=new HashMap<>();
     private final Set<String> approached=new HashSet<>();
     private java.awt.Point sighted;
-    private int sightPause,blockedTicks;
+    private int sightPause,blockedTicks,fightSignal;
+    private boolean fightSignalled;
     private String blockedQuest="";
     public void registerSight(String id,java.util.function.Supplier<java.awt.Point> target,Runnable approach){sights.put(id,new Sight(target,approach));}
     public java.awt.Point sighted(){return running.startsWith("sight.")?sighted:null;}
     public String blockedQuest(){return blockedTicks>0&&gp.campaign.inCombat()?blockedQuest:"";}
+    public float fightSignal() {
+        return Math.min(1f,Math.min(fightSignal,FIGHT_SIGNAL_TICKS-fightSignal+1)/(float)FIGHT_SIGNAL_FADE);
+    }
     public void blockedByCombat(String quest) {
-        if(blockedQuest().isEmpty())gp.audioDirector.dialogueEffect(audio.Sound.NOTICE);
+        holdForCombat(quest);
+        if(fightSignal==0)signalFight();
+    }
+    private void holdForCombat(String quest) {
         blockedQuest=quest;blockedTicks=BLOCKED_TICKS;
+        if(!fightSignalled)signalFight();
+    }
+    private void signalFight() {
+        fightSignalled=true;fightSignal=FIGHT_SIGNAL_TICKS;
+        gp.audioDirector.dialogueEffect(audio.Sound.NOTICE);
     }
     private Runnable completion;
     public boolean dialogue(String id, dialogue.DialogueSpeaker speaker, java.util.List<String> lines, Runnable effect) {
@@ -149,6 +161,8 @@ public final class NarrativeDirector {
     public void tick() {
         if (gp.forest.isPreview() && gp.gameState == GameState.MOD_MENU) return;
         if(blockedTicks>0)blockedTicks--;
+        if(fightSignal>0)fightSignal--;
+        if(fightSignalled&&!gp.campaign.inCombat()){fightSignalled=false;fightSignal=0;}
         if(sightPause>0)sightPause--;
         if (busy()) stage.tick(); else rearm();
         if (moving) {
@@ -246,14 +260,14 @@ public final class NarrativeDirector {
         }
         if (!gp.campaign.inCombat()) return true;
         occupied.add("legacyAnchor");
-        blockedByCombat(get("trigger.stone.label"));
+        holdForCombat(get("trigger.stone.label"));
         return false;
     }
     private boolean canEnter(String key) {
         currentAreas.add(key);
         if (!gp.campaign.inCombat()) return true;
         String label=get(key+"label");
-        blockedByCombat(label.isBlank()?get("ui.quest.nearby"):label);
+        holdForCombat(label.isBlank()?get("ui.quest.nearby"):label);
         return false;
     }
     private void showPendingPopup() {
@@ -607,7 +621,7 @@ public final class NarrativeDirector {
         if(gp.skillLesson!=null)gp.skillLesson.reset();
         completion=null;running="";pendingInterior="";pendingTalk="";clockFrame=0;moving=false;disarmed.clear();
         gp.sceneCamera.reset();gp.narrativeView.reset();
-        occupied.clear();approached.clear();sightPause=0;blockedTicks=0;
+        occupied.clear();approached.clear();sightPause=0;blockedTicks=0;fightSignal=0;fightSignalled=false;
         state.load(p);
         boolean legacy=!p.containsKey("narrative.version"), sage=Boolean.parseBoolean(p.getProperty("campaign.sage","false"));
         if(legacy && (sage || Boolean.parseBoolean(p.getProperty("story.bytCompleted","false")))) {

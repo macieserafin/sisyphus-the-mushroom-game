@@ -31,6 +31,7 @@ public class TitleMenu {
         }
     }
 
+    public static final String VERSION = "v0.1a";
     private static final String BACKGROUND = "backgrounds/title_forest.png";
 
     private final GamePanel gp;
@@ -170,6 +171,8 @@ public class TitleMenu {
             label(g2, hint, x + hw / 2, h - 42 + 13, 17, Font.PLAIN, UiSkin.TEXT_DIM);
             x += hw + 12;
         }
+        int versionWidth = g2.getFontMetrics(UiFonts.of(Font.PLAIN, 14)).stringWidth(VERSION);
+        label(g2, VERSION, w - 16 - versionWidth / 2, h - 29, 14, Font.PLAIN, UiSkin.TEXT_DIM);
     }
 
     protected static int hintWidth(Graphics2D g2, String hint) {

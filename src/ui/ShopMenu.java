@@ -274,10 +274,7 @@ public class ShopMenu {
 
     private void drawPortrait(Graphics2D g2, int x, int y) {
         UiSkin.inset(g2, x, y, 52, 52);
-        BufferedImage portrait = npc.dialogueSpeaker().portrait();
-        if (portrait != null) {
-            g2.drawImage(portrait, x + 4, y + 4, 44, 44, null);
-        }
+        g2.drawImage(dialogue.SpeakerIcon.of(npc.dialogueSpeaker()), x + 4, y + 4, 44, 44, null);
     }
 
     private static void drawWrapped(Graphics2D g2, String text, int x, int y, int width, int lineH) {

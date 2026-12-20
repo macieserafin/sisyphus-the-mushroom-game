@@ -1,6 +1,7 @@
 package object;
 
 import dialogue.DialogueSpeaker;
+import dialogue.SpeakerIcon;
 import entity.Player;
 import main.GamePanel;
 
@@ -8,8 +9,6 @@ import java.awt.*;
 import java.util.Arrays;
 
 public class Inspectable extends SuperObject {
-    private static final DialogueSpeaker NARRATION = new DialogueSpeaker("", null, new Color(200, 190, 170));
-
     private final String[] lines;
     private String story = "";
 
@@ -28,7 +27,7 @@ public class Inspectable extends SuperObject {
     public boolean onPlayerInteract(GamePanel gp, Player player) {
         if (!story.isEmpty() && gp.narrative.enabled() && !gp.narrative.conversations(story, "talk").isEmpty()) { gp.narrative.play(gp.narrative.conversations(story, "talk").getFirst()); return true; }
         gp.playSoundEffect(audio.Sound.PAPER);
-        gp.dialogueManager.startBlocking(NARRATION, Arrays.asList(lines));
+        gp.dialogueManager.startBlocking(new DialogueSpeaker("", SpeakerIcon.ofTile(name), new Color(200, 190, 170)), Arrays.asList(lines));
         return true;
     }
 }

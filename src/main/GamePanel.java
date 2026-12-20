@@ -127,6 +127,7 @@ public class GamePanel extends JPanel implements Runnable {
     public SkillTreeMenu skillTreeMenu = new SkillTreeMenu(this);
     public ModMenu modMenu = new ModMenu(this);
     public DisplayManager display = new DisplayManager(this);
+    private final world.render.BrightnessFilter brightnessFilter = new world.render.BrightnessFilter();
     public AudioSettings audio = new AudioSettings(this);
     public ControlSettings controls = new ControlSettings(settings);
     public OptionsMenu optionsMenu = new OptionsMenu(this);
@@ -157,6 +158,7 @@ public class GamePanel extends JPanel implements Runnable {
     public Progression progression = new Progression();
     public ShopMenu shopMenu = new ShopMenu(this);
     private int hitStopFrames = 0;
+    private boolean debugCrash;
 
     public Player player = new Player(this, keyH);
 
@@ -186,6 +188,14 @@ public class GamePanel extends JPanel implements Runnable {
         this.setBackground(Color.black);
         this.setDoubleBuffered(true);
         this.addKeyListener(keyH);
+        this.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                synchronized (frameLock) {
+                    leaveWindow();
+                }
+            }
+        });
         this.setFocusable(true);
         // Let TAB reach the key handler instead of moving keyboard focus.
         this.setFocusTraversalKeysEnabled(false);
@@ -258,7 +268,8 @@ public class GamePanel extends JPanel implements Runnable {
     }
 
     public void startGameThread() {
-        gameThread = new Thread(this);
+        CrashReport.install(this);
+        gameThread = new Thread(this, "game");
         gameThread.start();
     }
 
@@ -337,6 +348,7 @@ public class GamePanel extends JPanel implements Runnable {
     }
 
     private void updateWorld() {
+        if (debugCrash) throw new IllegalStateException("Crash report test from the developer menu");
         saves.tick();
         if (startupScreen.active()) { startupScreen.update(); return; }
         if (developerNote.visible()) { developerNote.update(); return; }
@@ -506,7 +518,7 @@ public class GamePanel extends JPanel implements Runnable {
                 && Math.abs(bufferPixelSize / deviceScale() - viewScale * scale) > 1e-6;
         if (sharp) {
             paintThroughBuffer(g2, true);
-        } else if (screenFx.active() && !visuals.reduceMotion()) {
+        } else if (visuals.brightness() != 100 || screenFx.active() && !visuals.reduceMotion()) {
             paintThroughBuffer(g2, false);
         } else {
             applyUiTransform(g2);
@@ -518,7 +530,7 @@ public class GamePanel extends JPanel implements Runnable {
     private void paintThroughBuffer(Graphics2D g2, boolean smooth) {
         int width = nativeWidth() * bufferPixelSize;
         int height = nativeHeight() * bufferPixelSize;
-        Image buffer = frameBuffer(width, height, smooth);
+        Image buffer = frameBuffer(width, height, smooth && visuals.brightness() == 100);
         Graphics2D bg = (Graphics2D) buffer.getGraphics();
         bg.setColor(Color.BLACK);
         bg.fillRect(0, 0, width, height);
@@ -528,6 +540,9 @@ public class GamePanel extends JPanel implements Runnable {
         bg.dispose();
         if (buffer instanceof BufferedImage image && screenFx.active() && !visuals.reduceMotion()) {
             screenFx.apply(image, bufferPixelSize / (double) scale);
+        }
+        if (buffer instanceof BufferedImage image) {
+            brightnessFilter.apply(image, visuals.brightness());
         }
         g2.translate(viewX, viewY);
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, smooth
@@ -686,6 +701,18 @@ public class GamePanel extends JPanel implements Runnable {
     public void playMusic(int i) {
         // The live scene chooses the track; legacy callers remain valid.
         audioDirector.update(0);
+    }
+
+    public void debugCrash() {
+        debugCrash = true;
+    }
+
+    private void leaveWindow() {
+        keyH.releaseAll();
+        boolean scene = narrative.busy() || storySequenceManager.isActive() || narrativeView.modal()
+                || narrativeView.documentVisible();
+        boolean moving = isBlinkTransition() || campaign.rebirthing() || campaign.victoryInProgress();
+        if (gameState == GameState.PLAYING && player.alive && !scene && !moving) pauseGame();
     }
 
     public void pauseGame() {

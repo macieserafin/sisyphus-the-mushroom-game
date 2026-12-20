@@ -9,9 +9,31 @@ import java.awt.*;
 import java.awt.event.KeyEvent;
 
 public class OptionsMenu {
-    private static final int DISPLAY = 0, SCALE = 1, SCALING = 2, MUSIC = 3, EFFECTS = 4, MUTE = 5, CONTROLS = 6,
-            KEYS = 7, LIGHTING = 8, DETAIL = 9, MOTION = 10, SHAKE = 11, FLASH = 12, FONT = 13, TEXT_SOUND = 14, DEBUG_MENU = 15, RESET = 16, BACK = 17,
-            ITEM_COUNT = 18;
+    private enum Row {
+        GRAPHICS, AUDIO, CONTROLS, GAME, RESET,
+        DISPLAY, SCALE, SCALING, BRIGHTNESS, LIGHTING, DETAIL, FONT,
+        MASTER, MUSIC, EFFECTS, TEXT_SOUND, MUTE, MUTE_BACKGROUND,
+        KEYS, WEAPON_MODES,
+        TEXT_SPEED, SHAKE, FLASH, MOTION, DEBUG_MENU,
+        BACK
+    }
+
+    private enum Page {
+        MAIN("OPTIONS", Row.GRAPHICS, Row.AUDIO, Row.CONTROLS, Row.GAME, Row.RESET, Row.BACK),
+        GRAPHICS("GRAPHICS", Row.DISPLAY, Row.SCALE, Row.SCALING, Row.BRIGHTNESS, Row.LIGHTING, Row.DETAIL, Row.FONT, Row.BACK),
+        AUDIO("AUDIO", Row.MASTER, Row.MUSIC, Row.EFFECTS, Row.TEXT_SOUND, Row.MUTE, Row.MUTE_BACKGROUND, Row.BACK),
+        CONTROLS("CONTROLS", Row.KEYS, Row.WEAPON_MODES, Row.BACK),
+        GAME("GAME", Row.TEXT_SPEED, Row.SHAKE, Row.FLASH, Row.MOTION, Row.DEBUG_MENU, Row.BACK);
+
+        private final String title;
+        private final Row[] rows;
+
+        Page(String title, Row... rows) {
+            this.title = title;
+            this.rows = rows;
+        }
+    }
+
     private static final int BAR_SEGMENTS = 10;
     private static final int KEY_ROWS = Action.values().length + 2; // the actions, then "Reset keys" and "Back"
 
@@ -19,8 +41,10 @@ public class OptionsMenu {
     private final Font itemFont = UiFonts.of(Font.BOLD, 16);
     private final Font keyFont = UiFonts.of(Font.BOLD, 14);
     private final Font hintFont = UiFonts.of(Font.PLAIN, 12);
-    private int selected = DISPLAY;
+    private Page page = Page.MAIN;
+    private int selected;
     private boolean keysPage;
+    private boolean confirmingReset;
     private int keySelected;
     private Action capturing;
     private String feedback = "";
@@ -30,8 +54,10 @@ public class OptionsMenu {
     }
 
     public void open() {
-        selected = DISPLAY;
+        page = Page.MAIN;
+        selected = 0;
         keysPage = false;
+        confirmingReset = false;
         capturing = null;
         feedback = "";
     }
@@ -41,39 +67,80 @@ public class OptionsMenu {
             handleKeys(code);
             return false;
         }
+        if (confirmingReset) {
+            confirmingReset = false;
+            if (code == KeyEvent.VK_ENTER) {
+                resetAll();
+                return false;
+            }
+            gp.playSoundEffect(Sound.UI_BACK);
+            if (code == KeyEvent.VK_ESCAPE) return false;
+        }
+        int count = page.rows.length;
+        Row row = page.rows[selected];
         switch (code) {
-            case KeyEvent.VK_ESCAPE:
-                return true;
-            case KeyEvent.VK_UP:
-            case KeyEvent.VK_W:
-                selected = (selected + ITEM_COUNT - 1) % ITEM_COUNT;
-                break;
-            case KeyEvent.VK_DOWN:
-            case KeyEvent.VK_S:
-                selected = (selected + 1) % ITEM_COUNT;
-                break;
-            case KeyEvent.VK_LEFT:
-            case KeyEvent.VK_A:
-                adjust(-1);
-                break;
-            case KeyEvent.VK_RIGHT:
-            case KeyEvent.VK_D:
-                adjust(1);
-                break;
-            case KeyEvent.VK_ENTER:
-                if (selected == BACK) {
-                    return true;
-                }
-                adjust(1);
-                break;
-            default:
-                break;
+            case KeyEvent.VK_ESCAPE -> {
+                return leavePage();
+            }
+            case KeyEvent.VK_UP, KeyEvent.VK_W -> selected = (selected + count - 1) % count;
+            case KeyEvent.VK_DOWN, KeyEvent.VK_S -> selected = (selected + 1) % count;
+            case KeyEvent.VK_LEFT, KeyEvent.VK_A -> {
+                if (!confirmOnly(row)) adjust(row, -1);
+            }
+            case KeyEvent.VK_RIGHT, KeyEvent.VK_D -> {
+                if (!confirmOnly(row)) adjust(row, 1);
+            }
+            case KeyEvent.VK_ENTER -> {
+                if (row == Row.BACK) return leavePage();
+                adjust(row, 1);
+            }
+            default -> {
+            }
         }
         return false;
     }
 
-    private void adjust(int direction) {
-        switch (selected) {
+    public String actionHint() {
+        if (confirmingReset) return "ENTER  RESET";
+        if (keysPage || confirmOnly(page.rows[selected])) return "ENTER  SELECT";
+        return "A/D  CHANGE";
+    }
+
+    private static boolean confirmOnly(Row row) {
+        return switch (row) {
+            case GRAPHICS, AUDIO, CONTROLS, GAME, KEYS, RESET, BACK -> true;
+            default -> false;
+        };
+    }
+
+    private void openPage(Page next) {
+        page = next;
+        selected = 0;
+        gp.playSoundEffect(Sound.UI_CONFIRM);
+    }
+
+    private boolean leavePage() {
+        if (page == Page.MAIN) return true;
+        selected = page.ordinal() - 1;
+        page = Page.MAIN;
+        gp.playSoundEffect(Sound.UI_BACK);
+        return false;
+    }
+
+    private void adjust(Row row, int direction) {
+        switch (row) {
+            case GRAPHICS:
+                openPage(Page.GRAPHICS);
+                break;
+            case AUDIO:
+                openPage(Page.AUDIO);
+                break;
+            case CONTROLS:
+                openPage(Page.CONTROLS);
+                break;
+            case GAME:
+                openPage(Page.GAME);
+                break;
             case DISPLAY:
                 gp.display.setMode(direction < 0 ? gp.display.mode().previous() : gp.display.mode().next());
                 break;
@@ -102,6 +169,22 @@ public class OptionsMenu {
                 UiFonts.refresh(gp.visuals.pixelFont());
                 gp.playSoundEffect(Sound.UI_MOVE);
                 break;
+            case BRIGHTNESS:
+                gp.visuals.changeBrightness(direction);
+                gp.playSoundEffect(Sound.UI_MOVE);
+                break;
+            case MASTER:
+                gp.audio.changeMaster(direction);
+                gp.playSoundEffect(Sound.UI_MOVE);
+                break;
+            case MUTE_BACKGROUND:
+                gp.audio.toggleMuteInBackground();
+                gp.playSoundEffect(Sound.UI_MOVE);
+                break;
+            case TEXT_SPEED:
+                gp.comfort.cycleTextSpeed(direction);
+                gp.playSoundEffect(Sound.UI_MOVE);
+                break;
             case MUSIC:
                 gp.audio.changeMusic(direction);
                 break;
@@ -112,7 +195,7 @@ public class OptionsMenu {
             case MUTE:
                 gp.audio.toggleMute();
                 break;
-            case CONTROLS:
+            case WEAPON_MODES:
                 gp.controls.toggleModeKeys();
                 gp.playSoundEffect(Sound.UI_MOVE);
                 break;
@@ -140,22 +223,27 @@ public class OptionsMenu {
                 gp.playSoundEffect(Sound.UI_MOVE);
                 break;
             case RESET:
-                gp.display.setWindowScale(1);
-                gp.display.setMode(DisplayManager.Mode.WINDOWED);
-                gp.audio.reset();
-                gp.controls.resetAll();
-                gp.comfort.reset();
-                gp.visuals.reset();
-                gp.developer.reset();
-                UiFonts.refresh(gp.visuals.pixelFont());
-                if (!gp.lighting.enabled()) {
-                    gp.lighting.toggle();
-                }
-                gp.playSoundEffect(Sound.UI_CONFIRM);
+                confirmingReset = true;
+                gp.playSoundEffect(Sound.UI_ERROR);
                 break;
             default:
                 break;
         }
+    }
+
+    private void resetAll() {
+        gp.display.setWindowScale(1);
+        gp.display.setMode(DisplayManager.Mode.WINDOWED);
+        gp.audio.reset();
+        gp.controls.resetAll();
+        gp.comfort.reset();
+        gp.visuals.reset();
+        gp.developer.reset();
+        UiFonts.refresh(gp.visuals.pixelFont());
+        if (!gp.lighting.enabled()) {
+            gp.lighting.toggle();
+        }
+        gp.playSoundEffect(Sound.UI_CONFIRM);
     }
 
 
@@ -209,15 +297,15 @@ public class OptionsMenu {
             return;
         }
         int width = 402;
-        int rowH = 24;
-        int height = 30 + ITEM_COUNT * rowH + 18;
+        int rowH = 26;
+        int height = 30 + page.rows.length * rowH + 18;
         int x = gp.screenWidth / 2 - width / 2;
         y = Math.min(y, gp.screenHeight - height - 56);
         UiSkin.frame(g2, x, y, width, height);
-        UiSkin.header(g2, gp.screenWidth / 2, y - 14, "OPTIONS");
+        UiSkin.header(g2, gp.screenWidth / 2, y - 14, page.title);
 
         g2.setFont(itemFont);
-        for (int i = 0; i < ITEM_COUNT; i++) {
+        for (int i = 0; i < page.rows.length; i++) {
             int rowY = y + 24 + i * rowH;
             boolean active = i == selected;
             if (active) {
@@ -226,7 +314,19 @@ public class OptionsMenu {
             g2.setColor(active ? UiSkin.TEXT : UiSkin.TEXT_DIM);
             int textY = rowY + 18;
             int right = x + width - 33;
-            switch (i) {
+            switch (page.rows[i]) {
+                case GRAPHICS:
+                    drawCategory(g2, "Graphics", x, right, textY, active);
+                    break;
+                case AUDIO:
+                    drawCategory(g2, "Audio", x, right, textY, active);
+                    break;
+                case CONTROLS:
+                    drawCategory(g2, "Controls", x, right, textY, active);
+                    break;
+                case GAME:
+                    drawCategory(g2, "Game", x, right, textY, active);
+                    break;
                 case DISPLAY:
                     g2.drawString("Display mode", x + 33, textY);
                     drawValue(g2, "< " + gp.display.mode().label + " >", right, textY, active);
@@ -256,6 +356,22 @@ public class OptionsMenu {
                     g2.drawString("Text font (restart)", x + 33, textY);
                     drawValue(g2, "< " + (gp.visuals.pixelFont() ? "Pixel" : "System") + " >", right, textY, active);
                     break;
+                case BRIGHTNESS:
+                    g2.drawString("Brightness", x + 33, textY);
+                    drawValue(g2, "< " + gp.visuals.brightness() + "% >", right, textY, active);
+                    break;
+                case MASTER:
+                    g2.drawString("Master volume", x + 33, textY);
+                    drawVolume(g2, gp.audio.masterPercent(), right, rowY - 1, active);
+                    break;
+                case MUTE_BACKGROUND:
+                    g2.drawString("Mute in background", x + 33, textY);
+                    drawValue(g2, "< " + (gp.audio.muteInBackground() ? "On" : "Off") + " >", right, textY, active);
+                    break;
+                case TEXT_SPEED:
+                    g2.drawString("Text speed", x + 33, textY);
+                    drawValue(g2, "< " + gp.comfort.textSpeed().label + " >", right, textY, active);
+                    break;
                 case MUSIC:
                     g2.drawString("Music volume", x + 33, textY);
                     drawVolume(g2, gp.audio.musicPercent(), right, rowY - 1, active);
@@ -268,13 +384,12 @@ public class OptionsMenu {
                     g2.drawString("Mute (F8)", x + 33, textY);
                     drawValue(g2, "< " + (gp.audio.isMuted() ? "On" : "Off") + " >", right, textY, active);
                     break;
-                case CONTROLS:
+                case WEAPON_MODES:
                     g2.drawString("Weapon modes", x + 33, textY);
                     drawValue(g2, "< " + gp.controls.modeKeys().label + " >", right, textY, active);
                     break;
                 case KEYS:
-                    g2.drawString("Key bindings", x + 33, textY);
-                    drawValue(g2, ">", right, textY, active);
+                    drawCategory(g2, "Key bindings", x, right, textY, active);
                     break;
                 case SHAKE:
                     g2.drawString("Screen shake", x + 33, textY);
@@ -294,7 +409,8 @@ public class OptionsMenu {
                     drawValue(g2, "< " + (gp.developer.debugMenu() ? "On" : "Off") + " >", right, textY, active);
                     break;
                 case RESET:
-                    g2.drawString("Reset options to defaults", x + 33, textY);
+                    if (confirmingReset) g2.setColor(UiSkin.GOLD);
+                    g2.drawString(confirmingReset ? "Reset all options and keys?" : "Reset options to defaults", x + 33, textY);
                     break;
                 default:
                     g2.drawString("Back", x + 33, textY);
@@ -336,6 +452,11 @@ public class OptionsMenu {
         g2.setFont(hintFont);
         g2.setColor(new Color(0x9CC890));
         g2.drawString(feedback, x + 27, y + height - 14);
+    }
+
+    private void drawCategory(Graphics2D g2, String label, int x, int right, int textY, boolean active) {
+        g2.drawString(label, x + 33, textY);
+        drawValue(g2, ">", right, textY, active);
     }
 
     private void drawValue(Graphics2D g2, String value, int right, int textY, boolean active) {

@@ -133,7 +133,7 @@ public class PauseMenu {
 
         if (inOptions) {
             gp.optionsMenu.draw(g2, gp.screenHeight / 2 - 60);
-            drawHints(g2, "A/D  CHANGE", "ESC  BACK");
+            drawHints(g2, gp.optionsMenu.actionHint(), "ESC  BACK");
         } else if (confirmingQuit) {
             drawItems(g2);
             drawHints(g2, "ENTER  QUIT", "ESC  CANCEL");

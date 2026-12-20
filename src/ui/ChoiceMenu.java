@@ -83,8 +83,7 @@ public final class ChoiceMenu {
         UiSkin.header(g, gp.screenWidth / 2, y - 14, title.toUpperCase(java.util.Locale.ROOT));
         if (npc != null) {
             UiSkin.inset(g, x + 22, y + 18, 52, 52);
-            var portrait = npc.dialogueSpeaker().portrait();
-            if (portrait != null) g.drawImage(portrait, x + 26, y + 22, 44, 44, null);
+            g.drawImage(dialogue.SpeakerIcon.of(npc.dialogueSpeaker()), x + 26, y + 22, 44, 44, null);
             g.setFont(UiFonts.of(Font.BOLD, 16)); g.setColor(UiSkin.TEXT);
             g.drawString("What do you need?", x + 86, y + 48);
         }

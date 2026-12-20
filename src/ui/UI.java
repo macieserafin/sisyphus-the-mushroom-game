@@ -7,6 +7,7 @@ import main.GameState;
 import entity.anim.PlayerAnimationGallery;
 import dialogue.DialogueLine;
 import dialogue.DialogueSpeaker;
+import dialogue.SpeakerIcon;
 import entity.enemy.Enemy;
 import object.Key;
 
@@ -103,7 +104,7 @@ public class UI {
         uiTick++;
         drawBossHealthBar();
         drawTutorialObjective();
-        drawBlockedQuest();
+        drawFightSignal();
 
         if (messageOn && !gp.narrative.busy() && !gp.dialogueManager.hasActiveLine() && !gp.narrativeView.documentVisible()) {
             drawMessageToast();
@@ -446,27 +447,24 @@ public class UI {
         return lines;
     }
 
-    private void drawBlockedQuest() {
-        String quest = gp.narrative.blockedQuest();
-        if (quest.isEmpty() || gp.gameState != GameState.PLAYING) return;
-        int seconds = gp.campaign.combatCooldownSeconds();
-        String title = gp.narrative.get(seconds == 0 ? "ui.quest.fight" : "ui.quest.fight.ending");
-        String text = seconds == 0 ? gp.narrative.get("ui.quest.fight.enemies")
-                : String.format(gp.narrative.get("ui.quest.fight.clear"), seconds);
+    private void drawFightSignal() {
+        float alpha = gp.narrative.fightSignal();
+        if (alpha <= 0 || gp.gameState != GameState.PLAYING) return;
+        Composite previous = g2.getComposite();
         Object oldAa = g2.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
+        g2.setComposite(AlphaComposite.SrcOver.derive(alpha));
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        Font titleFont = UiFonts.of(Font.BOLD, 20), textFont = UiFonts.of(Font.PLAIN, 14), questFont = UiFonts.of(Font.BOLD, 14);
-        int width = 300, center = blockedQuestCenter(), x = center - width / 2, y = 56;
-        UiSkin.frame(g2, x, y, width, 92);
-        UiSkin.icon(g2, UiSkin.Icon.SWORD, x + 30, y + 30, 2, true);
-        UiSkin.icon(g2, UiSkin.Icon.SWORD, x + width - 30, y + 30, 2, true);
-        centered(title, titleFont, seconds == 0 ? UiSkin.TEXT_RED : UiSkin.GOLD, center, y + 36);
-        centered(text, textFont, UiSkin.TEXT, center, y + 57);
-        centered(quest, questFont, UiSkin.GOLD, center, y + 76);
+        int width = 264, center = fightSignalCenter(), x = center - width / 2, y = 56;
+        UiSkin.plaque(g2, x, y, width, 48, null, UiSkin.RED);
+        UiSkin.icon(g2, UiSkin.Icon.SWORD, x + 24, y + 24, 2, true);
+        UiSkin.icon(g2, UiSkin.Icon.SWORD, x + width - 24, y + 24, 2, true);
+        centered(gp.narrative.get("ui.quest.fight"), UiFonts.of(Font.BOLD, 16), UiSkin.TEXT_RED, center, y + 22);
+        centered(gp.narrative.get("ui.quest.fight.enemies"), UiFonts.of(Font.PLAIN, 12), UiSkin.TEXT, center, y + 37);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, oldAa);
+        g2.setComposite(previous);
     }
 
-    private int blockedQuestCenter() {
+    private int fightSignalCenter() {
         return gp.screenWidth / 2 + 41;
     }
 
@@ -486,9 +484,10 @@ public class UI {
         g2.setFont(toastFont);
         FontMetrics fm = g2.getFontMetrics();
         int width = fm.stringWidth(message) + 30;
-        int center = gp.narrative.blockedQuest().isEmpty() ? gp.screenWidth / 2 : blockedQuestCenter();
+        boolean signal = gp.narrative.fightSignal() > 0;
+        int center = signal ? fightSignalCenter() : gp.screenWidth / 2;
         int x = center - width / 2;
-        int y = gp.skillLesson.active() ? 208 : gp.narrative.blockedQuest().isEmpty() ? 92 : 154;
+        int y = gp.skillLesson.active() ? 208 : signal ? 110 : 92;
         UiSkin.plaque(g2, x, y, width, 24, null, UiSkin.RED);
         int tx = center - fm.stringWidth(message) / 2;
         int ty = y + 12 + (fm.getAscent() - fm.getDescent()) / 2;
@@ -700,19 +699,7 @@ public class UI {
     private void drawPortraitSlot(int x, int y, int size, DialogueSpeaker speaker) {
         UiSkin.inset(g2, x, y, size, size);
 
-        BufferedImage portrait = speaker.portrait();
-        if (portrait != null) {
-            g2.drawImage(portrait, x + 6, y + 6, size - 12, size - 12, null);
-            return;
-        }
-        if (speaker.name().isEmpty()) {
-            return;
-        }
-
-        String initial = speaker.name().substring(0, 1);
-        int scale = 6;
-        UiSkin.PixelFont.draw(g2, initial, x + size / 2 - UiSkin.PixelFont.width(initial, scale) / 2,
-                y + size / 2 - 7 * scale / 2, scale, speaker.accentColor());
+        g2.drawImage(SpeakerIcon.of(speaker), x + 6, y + 6, size - 12, size - 12, null);
     }
 
     private void drawVisualNovelPortrait(int x, int y, int width, int height, DialogueSpeaker speaker) {
@@ -755,44 +742,8 @@ public class UI {
             return;
         }
 
-        Color oldColor = g2.getColor();
-        Font oldFont = g2.getFont();
-        Stroke oldStroke = g2.getStroke();
-        Composite oldComposite = g2.getComposite();
-
-        int bodyX = x + width / 4;
-        int bodyY = y + height / 3;
-        int bodyW = width / 2;
-        int bodyH = height * 2 / 3;
-        int headSize = Math.min(width / 2, height / 3);
-        int headX = x + width / 2 - headSize / 2;
-        int headY = y + height / 5;
-        Color accent = active ? speaker.accentColor() : new Color(110, 115, 122);
-        Color bodyColor = active ? new Color(16, 17, 24, 220) : new Color(45, 48, 54, 175);
-
-        if (!active) {
-            g2.setComposite(AlphaComposite.SrcOver.derive(0.74f));
-        }
-
-        g2.setColor(bodyColor);
-        g2.fillOval(headX, headY, headSize, headSize);
-        g2.fillRoundRect(bodyX, bodyY, bodyW, bodyH, 36, 36);
-
-        g2.setColor(accent);
-        g2.setStroke(new BasicStroke(active ? 4 : 2));
-        g2.drawOval(headX + 2, headY + 2, headSize - 4, headSize - 4);
-
-        String initial = speaker.name().substring(0, 1).toUpperCase();
-        g2.setFont(arial_40.deriveFont(Font.BOLD, 76f));
-        FontMetrics fm = g2.getFontMetrics();
-        int textX = headX + headSize / 2 - fm.stringWidth(initial) / 2;
-        int textY = headY + headSize / 2 + fm.getAscent() / 2 - 12;
-        g2.drawString(initial, textX, textY);
-
-        g2.setComposite(oldComposite);
-        g2.setStroke(oldStroke);
-        g2.setFont(oldFont);
-        g2.setColor(oldColor);
+        int size = Math.min(width, height);
+        drawVisualNovelPortraitImage(SpeakerIcon.of(speaker), x + (width - size) / 2, y + height - size, size, size, active);
     }
 
     private void drawVisualNovelPortraitImage(

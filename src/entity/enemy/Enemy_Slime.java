@@ -14,7 +14,6 @@ import java.util.Objects;
 import java.util.Random;
 
 public class Enemy_Slime extends Enemy {
-    private static final String SHEET_PATH = "enemy/slime.png";
     private static final int FRAME_W = 20;
     private static final int FRAME_H = 17;
     private static final int BASE_ROW = 15;
@@ -59,18 +58,15 @@ public class Enemy_Slime extends Enemy {
     private static final int DAZED_FRAMES = 36;
     private static final int LUNGE_COOLDOWN_FRAMES = 60;
 
-    private static final Color[] GOO = {new Color(0x50C73B), new Color(0x24AE21), new Color(0x107416)};
+    private static final Color[] GOO = {new Color(0xCB6A5A), new Color(0xB63F37), new Color(0x812629)};
 
     private enum State { WANDER, ALERT, CHASE, WINDUP, LUNGE, DAZED }
 
     private enum Hop { GROUND, ANTICIPATION, AIR, LAND }
 
     private BufferedImage[] frames;
-    private static BufferedImage[] standardFrames;
-    private static BufferedImage[] legacyFrames;
     private final boolean legacySprites;
-    private static final Map<String, BufferedImage[]> VARIANTS = new HashMap<>();
-    private BufferedImage[] variantFrames;
+    private static final Map<String, BufferedImage[]> SHEETS = new HashMap<>();
 
     private final Random random = new Random();
     protected double heartDropChance = 0.20;
@@ -134,26 +130,30 @@ public class Enemy_Slime extends Enemy {
     }
 
     public void getEnemyImage() {
-        frames = legacySprites ? legacyFrames : standardFrames;
-        if (frames != null) {
-            return;
-        }
-        try {
-            BufferedImage sheet = ImageIO.read(
-                    Objects.requireNonNull(getClass().getClassLoader().getResourceAsStream(
-                            legacySprites ? SHEET_PATH : "enemy/slime_16.png"))
-            );
-            int count = legacySprites ? sheet.getWidth() / FRAME_W : 18;
-            frames = new BufferedImage[count];
-            for (int i = 0; i < count; i++) {
-                frames[i] = legacySprites ? sheet.getSubimage(i * FRAME_W, 0, FRAME_W, FRAME_H)
-                        : sheet.getSubimage((i % 6) * 16, (i / 6) * 16, 16, 16);
+        frames = sheet("");
+    }
+
+    protected void useVariant(String suffix) {
+        frames = sheet(suffix);
+    }
+
+    private BufferedImage[] sheet(String suffix) {
+        String path = "enemy/" + (legacySprites ? "slime" : "slime_16") + suffix + ".png";
+        return SHEETS.computeIfAbsent(path, key -> {
+            try {
+                BufferedImage sheet = ImageIO.read(
+                        Objects.requireNonNull(getClass().getClassLoader().getResourceAsStream(key)));
+                int count = legacySprites ? sheet.getWidth() / FRAME_W : 18;
+                BufferedImage[] out = new BufferedImage[count];
+                for (int i = 0; i < count; i++) {
+                    out[i] = legacySprites ? sheet.getSubimage(i * FRAME_W, 0, FRAME_W, FRAME_H)
+                            : sheet.getSubimage((i % 6) * 16, (i / 6) * 16, 16, 16);
+                }
+                return out;
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
             }
-            if (legacySprites) legacyFrames = frames;
-            else standardFrames = frames;
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        });
     }
 
     @Override
@@ -454,57 +454,7 @@ public class Enemy_Slime extends Enemy {
 
     @Override
     protected BufferedImage currentImage() {
-        BufferedImage[] sheet = variantFrames != null ? variantFrames : frames;
-        if (sheet == null || frame >= sheet.length) {
-            return null;
-        }
-        return sheet[frame];
-    }
-
-    // Recolours the shared frames for a slime variant (cached per key); spikes adds bone spikes along the top.
-    protected void useVariant(String key, Map<Integer, Integer> swap, boolean spikes) {
-        if (frames == null) {
-            return;
-        }
-        variantFrames = VARIANTS.computeIfAbsent((legacySprites ? "legacy:" : "v2:") + key, k -> {
-            BufferedImage[] out = new BufferedImage[frames.length];
-            for (int i = 0; i < frames.length; i++) {
-                out[i] = recolor(frames[i], swap, spikes);
-            }
-            return out;
-        });
-    }
-
-    private static BufferedImage recolor(BufferedImage src, Map<Integer, Integer> swap, boolean spikes) {
-        int w = src.getWidth(), h = src.getHeight();
-        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                int p = src.getRGB(x, y);
-                out.setRGB(x, y, swap.getOrDefault(p, p));
-            }
-        }
-        if (spikes) {
-            int outline = swap.getOrDefault(0xFF08270A, 0xFF08270A);
-            for (int x = 1; x < w - 1; x += 3) {
-                int top = -1;
-                for (int y = 0; y < h; y++) {
-                    if ((src.getRGB(x, y) >>> 24) != 0) {
-                        top = y;
-                        break;
-                    }
-                }
-                if (top < 2 || top > h - 6) {
-                    continue;
-                }
-                out.setRGB(x, top - 1, 0xFFE0D4BF);
-                out.setRGB(x, top - 2, 0xFFECE9C7);
-                if ((out.getRGB(x - 1, top - 1) >>> 24) == 0) out.setRGB(x - 1, top - 1, outline);
-                if ((out.getRGB(x + 1, top - 1) >>> 24) == 0) out.setRGB(x + 1, top - 1, outline);
-                if (top - 3 >= 0) out.setRGB(x, top - 3, outline);
-            }
-        }
-        return out;
+        return frames == null || frame >= frames.length ? null : frames[frame];
     }
 
     protected void stun(int ticks) {
@@ -564,7 +514,7 @@ public class Enemy_Slime extends Enemy {
         int s = artScale;
         int x = getDrawScreenX() + drawWidth / 2 - s;
         int y = getDrawScreenY() - 2 * s;
-        g2.setColor(new Color(0x08270A));
+        g2.setColor(new Color(0x2A0C10));
         g2.fillRect(x - s, y - s, 4 * s, 7 * s);
         g2.setColor(new Color(0xECE9C7));
         g2.fillRect(x, y, 2 * s, 3 * s);

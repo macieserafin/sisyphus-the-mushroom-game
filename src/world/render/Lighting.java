@@ -326,7 +326,7 @@ public class Lighting {
             dayFx.drawSunShadows(g, this::sunCaster, gp.tileM.getWorldCols(), gp.tileM.getWorldRows(), cameraX, cameraY,
                     gp.tileSize, DIV, ambient.sunShadowAlpha * day * (0.75f + 0.25f * look.lowSun()), look);
         }
-        gp.ambience.drawShadows(g, cameraX, cameraY, DIV, 1 + 0.6f * day);
+        gp.ambience.drawShadows(g, cameraX, cameraY, DIV, 1 + 0.2f * day);
         if (day > 0 && dapple && (ambient.dappleShade > 0 || ambient.dappleSpot > 0)) {
             dayFx.drawDapple(g, shadedByTile, gp.tileM.mapTileNum, gp.tileM.getWorldCols(), gp.tileM.getWorldRows(),
                     cameraX, cameraY, gp.tileSize, DIV, fxTick, ambient.dappleShade * day, ambient.dappleSpot * day);
@@ -490,18 +490,18 @@ public class Lighting {
         a.dayVignette = 0.12f;
         a.dayColor = Palette.AMBIENT_WARM;
         a.sun = Palette.SUN;
-        a.sunAlpha = 0.06f;
+        a.sunAlpha = 0.05f;
         a.sunShade = Palette.SUN_SHADE;
         a.sunShadeAlpha = 0.02f;
-        a.gradeSaturation = 0.14f;
-        a.gradeContrast = 0.10f;
-        a.gradeWarmth = 0.035f;
-        a.gradeSplit = 0.10f;
+        a.gradeSaturation = -0.20f;
+        a.gradeContrast = -0.06f;
+        a.gradeWarmth = 0.045f;
+        a.gradeSplit = 0.06f;
         a.hazeAlpha = 0.05f;
-        a.rayAlpha = 0.10f;
-        a.dappleShade = 0.08f;
-        a.dappleSpot = 0.07f;
-        a.sunShadowAlpha = 0.20f;
+        a.rayAlpha = 0.06f;
+        a.dappleShade = 0.06f;
+        a.dappleSpot = 0.05f;
+        a.sunShadowAlpha = 0.16f;
     }
 
     private static void forestDay(Ambient a) {
@@ -513,24 +513,24 @@ public class Lighting {
         a.sunAlpha = 0.04f;
         a.sunShade = Palette.SUN_SHADE;
         a.sunShadeAlpha = 0f;
-        a.gradeSaturation = 0.09f;
-        a.gradeContrast = 0.14f;
-        a.gradeWarmth = 0.035f;
-        a.gradeSplit = 0.12f;
-        a.hazeAlpha = 0.08f;
-        a.rayAlpha = 0.14f;
-        a.dappleShade = 0.11f;
-        a.dappleSpot = 0.10f;
-        a.sunShadowAlpha = 0.24f;
+        a.gradeSaturation = -0.16f;
+        a.gradeContrast = -0.02f;
+        a.gradeWarmth = 0.045f;
+        a.gradeSplit = 0.07f;
+        a.hazeAlpha = 0.05f;
+        a.rayAlpha = 0.08f;
+        a.dappleShade = 0.08f;
+        a.dappleSpot = 0.07f;
+        a.sunShadowAlpha = 0.18f;
     }
 
     private static Emitter[] emittersFor(Tile[] tiles) {
         Map<String, Emitter> byName = new HashMap<>();
         byName.put("Blue mushroom", new Emitter(Palette.BLUE_CAP, 84, 0.75f, 0.05f));
-        byName.put("Glow mushrooms", new Emitter(Palette.PURPLE_CAP, 84, 0.75f, 0.05f));
-        byName.put("Glowing mushrooms", new Emitter(Palette.PURPLE_CAP, 90, 0.8f, 0.05f));
+        byName.put("Glow mushrooms", new Emitter(Palette.MYCELIUM, 84, 0.75f, 0.05f));
+        byName.put("Glowing mushrooms", new Emitter(Palette.MYCELIUM, 90, 0.8f, 0.05f));
         byName.put("Glowcaps", new Emitter(Palette.TEAL, 76, 0.65f, 0.06f));
-        byName.put("Glowing mycelium", new Emitter(Palette.PURPLE_CAP, 60, 0.45f, 0.05f));
+        byName.put("Glowing mycelium", new Emitter(Palette.MYCELIUM, 60, 0.28f, 0.03f));
         byName.put("Tiny glow spores", new Emitter(Palette.FIREFLY, 44, 0.45f, 0.2f));
         byName.put("Fireflies", new Emitter(Palette.FIREFLY, 70, 0.55f, 0.25f));
         byName.put("Lantern", new Emitter(Palette.FIRE, 120, 0.9f, 0.1f));

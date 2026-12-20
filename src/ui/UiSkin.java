@@ -285,6 +285,18 @@ public final class UiSkin {
             })
     );
 
+    public static java.util.List<BufferedImage> windowIcons() {
+        java.util.List<BufferedImage> icons = new java.util.ArrayList<>();
+        for (int scale : new int[]{1, 2, 3, 4, 8, 16}) {
+            BufferedImage image = new BufferedImage(16 * scale, 16 * scale, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = image.createGraphics();
+            icon(g, Icon.MUSHROOM, 8 * scale, 8 * scale, scale, true);
+            g.dispose();
+            icons.add(image);
+        }
+        return icons;
+    }
+
     public static void icon(Graphics2D g2, Icon icon, int cx, int cy, int scale, boolean bright) {
         String[] rows = ICONS.get(icon);
         BufferedImage img = cached("icon" + icon, bright ? 1 : 0, 0, RED, () -> sprite(rows, bright

@@ -85,6 +85,10 @@ public class PrologueTutorialManager {
             null,
             new Color(190, 80, 230)
     );
+    private final DialogueSpeaker playerSpeaker = new DialogueSpeaker("You", null, new Color(0x6ED2FF));
+
+    private record Line(DialogueSpeaker speaker, String text) {
+    }
 
     private Step step = Step.INTRO;
     private int progress;
@@ -93,17 +97,18 @@ public class PrologueTutorialManager {
     private boolean reachedRing;
     private boolean bladeResisted;
     private boolean bulletReturned;
-    private boolean halfwayLine;
+    private boolean bloodLineSaid;
     private boolean shieldHintShown;
     private int shieldHintTicks;
     private int lastVitals = -1;
+    private int lastHealth = -1;
     private CombatState lastMode;
     private int baseline;
     private TutorialSword tutorialSword = null;
     private final TutorialMarker marker = new TutorialMarker();
     private final List<Enemy_TrainingTarget> targets = new ArrayList<>();
     private final List<Enemy> practiceSlimes = new ArrayList<>();
-    private final Queue<String> lines = new ArrayDeque<>();
+    private final Queue<Line> lines = new ArrayDeque<>();
     private int lineReadTicks;
     private int lineReadNeeded;
     private int lookTicks = -1;
@@ -113,7 +118,6 @@ public class PrologueTutorialManager {
     private int missedSwaps;
     private boolean slowLineSaid;
     private Enemy lesson;
-    private int practiceTotal;
 
     public PrologueTutorialManager(GamePanel gp) {
         this.gp = gp;
@@ -154,20 +158,20 @@ public class PrologueTutorialManager {
                 if (inRing()) reachedRing = true;
                 if (reachedRing && progress >= SPRINT_FRAMES_NEEDED) {
                     complete();
-                    say("Whatever you are running from already knows the way. Still. Good habit.");
+                    think("Okay. The knee works. It hates me, but it works.");
                 }
             }
             case SHOOT -> {
                 progress = targetHits(false) - baseline;
                 if (progress >= SHOTS_NEEDED) {
                     complete();
-                    say("Lead makes such brave promises. It will not be enough here.");
+                    say("That's enough. Lead won't be enough here.");
                 }
             }
             case SWORD_PICKUP -> {
                 if (tutorialSword == null) {
                     complete();
-                    say("There. A sharper lie.");
+                    think("I was about to ask.");
                 }
             }
             case TO_SWORD -> {
@@ -177,7 +181,6 @@ public class PrologueTutorialManager {
                 progress = targetHits(true) - baseline;
                 if (progress >= STRIKES_NEEDED) {
                     complete();
-                    say("Heavier than the gun. Hurts more, too. You felt that.");
                 }
             }
             case TO_GUN -> {
@@ -192,31 +195,25 @@ public class PrologueTutorialManager {
                 int before = progress;
                 progress = swapHits() - baseline;
                 if (before == 0 && progress == 1) {
-                    say("Did you see that? The first bite after a change is always the deepest.");
+                    say("The first hit after you switch goes deeper. Remember that.");
                 }
                 if (progress >= SWAP_HITS_NEEDED) {
                     complete();
-                    say("Change, then strike. Before the hand remembers what it was holding.");
                 }
             }
             case SPIKY -> {
                 if (lesson != null && !lesson.alive) {
                     complete();
-                    if (!bladeResisted) say("Spikes don't care for blades. You noticed before you bled. Good.");
+                    think("What the hell was that thing?");
                 }
             }
             case REFLECTOR -> {
                 if (lesson != null && !lesson.alive) {
                     complete();
-                    if (!bulletReturned) say("Clever. Some things only answer to a hand that comes close.");
                 }
             }
             case PRACTICE -> {
                 int left = countPracticeSlimesAlive();
-                if (!halfwayLine && practiceTotal > 1 && left > 0 && left <= practiceTotal / 2) {
-                    halfwayLine = true;
-                    say("Better. You are starting to look like something that survives.");
-                }
                 if (left > 0) {
                     break;
                 }
@@ -251,28 +248,27 @@ public class PrologueTutorialManager {
         doneDelay = -1;
         lastMode = gp.player.combatState;
         switch (next) {
-            case MOVE -> say("There. Legs. Use them before they forget you.");
+            case MOVE -> say("Well? Go on.");
             case SPRINT -> {
                 reachedRing = false;
-                say("The middle. Go on. Faster.");
+                say("That was walking? Now run.");
                 lookAt((RING_COL + 0.5) * gp.tileSize, (RING_ROW + 0.5) * gp.tileSize);
             }
             case SHOOT -> {
                 baseline = targetHits(false);
-                say("Ah. A pistol in the jacket. Of course. You woke in an impossible forest and still brought a fucking pistol.");
+                say("You brought a pistol. To this place. Idiot. Fine, use it.");
                 lookAtNearest(Enemy_TrainingTarget.Kind.TARGET);
             }
             case SWORD_PICKUP -> {
                 spawnTutorialSword();
-                say("Take this. Don't ask where it has been.");
+                say("Take this. Don't ask where it's been.");
             }
             case TO_SWORD -> showWeaponLesson(false);
             case STRIKE -> {
                 baseline = targetHits(true);
-                say("Closer. Steel only argues at arm's length.");
+                say("Closer. It's a dummy, it won't bite. I want to see you use it.");
                 lookAtNearest(Enemy_TrainingTarget.Kind.DUMMY);
             }
-            case TO_GUN -> say("Now back. And again. Don't think about it. Thinking is slow.");
             case SWAP_STRIKE -> {
                 baseline = swapHits();
                 lastSwapHits = baseline;
@@ -280,26 +276,25 @@ public class PrologueTutorialManager {
                 slowTicks = 0;
                 missedSwaps = 0;
                 showWeaponLesson(true);
-                say("Now the trick. Change shape and strike in the same breath.");
+                say("Switch and hit right away. Don't stand there.");
                 lookAtNearest(Enemy_TrainingTarget.Kind.DUMMY);
             }
             case SPIKY -> {
                 bladeResisted = false;
                 lesson = spawnLesson(spikySlime());
-                say("Another one. This one wears thorns.");
+                say("Now something that fights back. Try the sword.");
                 lookAtLesson();
             }
             case REFLECTOR -> {
                 bulletReturned = false;
                 lesson = spawnLesson(reflector());
-                say("And this one. Mind the shine.");
+                say("This one's made of stone. Shoot it.");
                 lookAtLesson();
             }
             case PRACTICE -> {
                 lesson = null;
-                halfwayLine = false;
                 spawnPracticeSlimes();
-                say("Now all of them. Change shape as they change.");
+                say("All of them now. Don't get angry. Angry people rush, and then they die.");
             }
             default -> {
             }
@@ -370,7 +365,7 @@ public class PrologueTutorialManager {
             if (++missedSwaps % MISSES_BEFORE_REMINDER == 0) showWeaponLesson(true);
             if (!slowLineSaid) {
                 slowLineSaid = true;
-                say("Too slow. The opening closes as fast as it opens.");
+                say("Too slow. The dummy's winning.");
             }
         }
         if (hits != lastSwapHits) slowTicks = 0;
@@ -380,11 +375,12 @@ public class PrologueTutorialManager {
     }
 
     private boolean linesSettled() {
-        return lines.isEmpty() && (!bytSpeaking() || lineReadTicks >= lineReadNeeded);
+        return lines.isEmpty() && (!lineSpeaking() || lineReadTicks >= lineReadNeeded);
     }
 
-    private boolean bytSpeaking() {
-        return gp.dialogueManager.currentLine() != null && gp.dialogueManager.currentLine().speaker() == bytSpeaker;
+    private boolean lineSpeaking() {
+        DialogueLine current = gp.dialogueManager.currentLine();
+        return current != null && (current.speaker() == bytSpeaker || current.speaker() == playerSpeaker);
     }
 
     private void complete() {
@@ -418,7 +414,7 @@ public class PrologueTutorialManager {
             case SWITCH_DRILL -> "SWITCH WEAPONS: " + (SWITCHES_NEEDED - progress) + " MORE";
             case SWAP_STRIKE -> "SWITCH AND HIT AT ONCE " + progress + "/" + SWAP_HITS_NEEDED;
             case SPIKY -> bladeResisted ? "SPIKES TURN THE BLADE: SHOOT IT" : "DEFEAT THE SPIKY SLIME";
-            case REFLECTOR -> bulletReturned ? "IT RETURNS BULLETS: USE THE SWORD" : "DEFEAT THE BLUE SLIME";
+            case REFLECTOR -> bulletReturned ? "IT RETURNS BULLETS: USE THE SWORD" : "DEFEAT THE STONE SLIME";
             case PRACTICE -> "DEFEAT THE SLIMES: " + countPracticeSlimesAlive() + " LEFT";
             default -> null;
         };
@@ -556,28 +552,41 @@ public class PrologueTutorialManager {
         if (lastVitals >= 0 && vitals < lastVitals && gp.player.alive && !shieldHintShown) {
             shieldHintShown = true;
             shieldHintTicks = SHIELD_HINT_TICKS;
-            say("Careful. You brought very little blood into this place.");
+        }
+        if (lastHealth >= 0 && gp.player.health < lastHealth && gp.player.alive && !bloodLineSaid) {
+            bloodLineSaid = true;
+            think("That's my blood. Okay. Definitely not high.");
         }
         lastVitals = vitals;
+        lastHealth = gp.player.health;
     }
 
     private void updateLines() {
-        if (bytSpeaking() && gp.dialogueManager.isLineFullyVisible()) lineReadTicks++;
+        if (lineSpeaking() && gp.dialogueManager.isLineFullyVisible()) lineReadTicks++;
         if (lines.isEmpty()) {
             return;
         }
-        if (gp.dialogueManager.hasActiveLine() && !(bytSpeaking() && lineReadTicks >= lineReadNeeded)) {
+        if (gp.dialogueManager.hasActiveLine() && !(lineSpeaking() && lineReadTicks >= lineReadNeeded)) {
             return;
         }
-        String text = lines.poll();
+        Line line = lines.poll();
+        String text = line.text();
         lineReadTicks = 0;
         lineReadNeeded = 45 + text.length() * 2;
-        gp.dialogueManager.showAmbient(bytSpeaker, text, DialogueLine.Priority.HIGH, 2 * text.length() + lineReadNeeded + 90);
+        gp.dialogueManager.showAmbient(line.speaker(), text, DialogueLine.Priority.HIGH, 2 * text.length() + lineReadNeeded + 90);
     }
 
     private void say(String text) {
+        queue(new Line(bytSpeaker, text));
+    }
+
+    private void think(String text) {
+        queue(new Line(playerSpeaker, text));
+    }
+
+    private void queue(Line line) {
         while (lines.size() >= MAX_WAITING_LINES) lines.poll();
-        lines.add(text);
+        lines.add(line);
         updateLines();
     }
 
@@ -622,10 +631,11 @@ public class PrologueTutorialManager {
         gp.player.setDefaultValues();
         gp.levelManager.placePlayerAtPrologueSpawn();
         lastVitals = -1;
+        lastHealth = -1;
         lastMode = gp.player.combatState;
         lines.clear();
         gp.dialogueManager.clear();
-        say("Up. The hunger is patient, and so am I.");
+        say("Get up. That was embarrassing.");
     }
 
     private Enemy spikySlime() {
@@ -635,7 +645,7 @@ public class PrologueTutorialManager {
                 HitResult result = super.receiveHit(hit);
                 if (result == HitResult.APPLIED && hit.type() == HitType.MELEE && hit.source() == gp.player && !bladeResisted) {
                     bladeResisted = true;
-                    say("Ha. That one laughs at steel.");
+                    say("I knew that wouldn't work. Use the gun.");
                 }
                 return result;
             }
@@ -649,7 +659,7 @@ public class PrologueTutorialManager {
                 HitResult result = super.receiveHit(hit);
                 if (result == HitResult.REFLECTED && !bulletReturned) {
                     bulletReturned = true;
-                    say("It gives back what you throw at it. So stop throwing.");
+                    say("I knew that, too. Use the sword.");
                 }
                 return result;
             }
@@ -702,7 +712,6 @@ public class PrologueTutorialManager {
             }
             practiceSlimes.add(gp.entities.addEnemy(roster.get(practiceSlimes.size()), tile[0], tile[1]));
         }
-        practiceTotal = practiceSlimes.size();
     }
 
     private boolean hasEnemyNear(int col, int row) {

@@ -359,7 +359,7 @@ public final class SkillLesson {
         }
         if (throwDelay == THROW_WINDUP) {
             trainer.scriptedFace(gp.player.worldX, gp.player.worldY);
-            gp.effects.ring(handX(), handY(), 22, THROW_WINDUP, heavy ? new Color(0xCF9FE9) : new Color(0xCDEFB9), false);
+            gp.effects.ring(handX(), handY(), 22, THROW_WINDUP, heavy ? new Color(0xCF9FE9) : new Color(0xF2E3CC), false);
         }
         if (--throwDelay > 0) {
             return;
@@ -651,11 +651,11 @@ public final class SkillLesson {
 
     private static void orb(Graphics2D g, int x, int y, int radius) {
         int edge = Math.max(2, radius / 2);
-        g.setColor(new Color(0x08270A));
+        g.setColor(new Color(0x2A0C10));
         g.fillOval(x - radius - edge, y - radius - edge, (radius + edge) * 2, (radius + edge) * 2);
-        g.setColor(new Color(0x24AE21));
+        g.setColor(new Color(0xB63F37));
         g.fillOval(x - radius, y - radius, radius * 2, radius * 2);
-        g.setColor(new Color(0xCDEFB9));
+        g.setColor(new Color(0xF2E3CC));
         g.fillOval(x - radius / 2 - 1, y - radius / 2 - 1, radius, radius);
     }
 }

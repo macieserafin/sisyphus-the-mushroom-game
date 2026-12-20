@@ -58,7 +58,7 @@ public class Hud {
             String time="DAY "+(gp.narrative.state.ticks()/86400+1)+"  "+gp.narrative.state.time();
             g2.drawString(time,clockX+(152-g2.getFontMetrics().stringWidth(time))/2,35);
         }
-        shadowText(g2, gp.campaign.inCombat() ? "COMBAT - equipment / anchors / portals locked" : "Safe - [" + gp.controls.keyName(settings.ControlSettings.Action.INVENTORY) + "] Inventory  [" + gp.controls.keyName(settings.ControlSettings.Action.MAP) + "] Map  [" + gp.controls.keyName(settings.ControlSettings.Action.NOTES) + "] Notes",
+        shadowText(g2, gp.campaign.inCombat() ? combatStatus() : "Safe - [" + gp.controls.keyName(settings.ControlSettings.Action.INVENTORY) + "] Inventory  [" + gp.controls.keyName(settings.ControlSettings.Action.MAP) + "] Map  [" + gp.controls.keyName(settings.ControlSettings.Action.NOTES) + "] Notes",
                 16, gp.screenHeight - 14, smallFont, gp.campaign.inCombat() ? UiSkin.TEXT_RED : UiSkin.TEXT_DIM);
         if (gp.campaign.started()) shadowText(g2, "Floor " + (gp.campaign.inForest()?1:gp.campaign.floor()) + (gp.campaign.bossCleared() ? " - boss cleared" : ""),
                 16, gp.screenHeight - 32, smallFont, UiSkin.GOLD);
@@ -385,5 +385,10 @@ public class Hud {
             result = result.substring(0, result.length() - 1);
         }
         return result + "...";
+    }
+
+    private String combatStatus() {
+        int seconds = gp.campaign.combatCooldownSeconds();
+        return "COMBAT - equipment / anchors / portals locked" + (seconds > 0 ? " - ends in " + seconds + " s" : "");
     }
 }

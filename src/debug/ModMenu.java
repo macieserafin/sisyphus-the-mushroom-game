@@ -10,6 +10,7 @@ import progression.Skill;
 import ui.UiFonts;
 import ui.UiSkin;
 
+import dialogue.DialogueSpeaker;
 import entity.anim.PlayerAnimationGallery;
 import entity.Player;
 import entity.enemy.Enemy;
@@ -165,12 +166,12 @@ public class ModMenu {
             item("Mapa (M) — zoom, Spacja: gracz, Home: całość",()->narrativePreview(()->gp.worldMap.open())),
             item("Mapa — wszystkie znaczniki",()->narrativePreview(()->gp.worldMap.debugAll())),
             item("Wyzeruj mgłę mapy i minimapy (poza lobby)",()->narrativePreview(()->gp.exploration.clear(gp.tileM.currentMapPath()))),
-            item("Quest w pobliżu podczas walki — baner",()->narrativePreview(()->gp.chapterOne.debug("questCombat"))),
+            item("Quest w pobliżu podczas walki — krótki sygnał",()->narrativePreview(()->gp.chapterOne.debug("questCombat"))),
             item("Samouczek: zmiana broni",()->narrativePreview(()->gp.prologueTutorialManager.showWeaponLesson(false))),
             item("Samouczek: mocny cios po zmianie",()->narrativePreview(()->gp.prologueTutorialManager.showWeaponLesson(true))),
             item("Samouczek: znaczniki zadań",()->narrativePreview(()->gp.narrative.showPopup("quests",true))),
             item("Samouczek: dzień i noc",()->narrativePreview(()->gp.narrative.showPopup("dayNight",true))),
-            item("Samouczek: questy w lesie",()->narrativePreview(()->gp.narrative.showPopup("forestCombat",true))),
+            item("Samouczek: wioska i skróty",()->narrativePreview(()->gp.narrative.showPopup("breathe",true))),
             item("Samouczek: zapowiedź drzewka w dojo",()->narrativePreview(()->gp.narrative.showPopup("dojo",true))),
             item("Samouczek: trening u Kuro",()->narrativePreview(()->gp.narrative.showPopup("kuro",true))),
             item("Test popupu",()->narrativePreview(()->gp.narrative.debug("popup"))),
@@ -182,6 +183,8 @@ public class ModMenu {
         audioItems.add(new Item(() -> "Bieżąca muzyka: " + gp.audioDirector.status(), () -> {}));
         audioItems.add(new Item(() -> gp.audioDirector.diagnostics(), () -> {}));
         audioItems.add(new Item(() -> gp.audioDirector.device(), () -> {}));
+        audioItems.add(new Item(() -> "Głośność całości: " + gp.audio.masterPercent() + "%", () -> gp.audio.changeMaster(1), d -> gp.audio.changeMaster(d)));
+        audioItems.add(new Item(() -> "Wyciszenie w tle: " + on(gp.audio.muteInBackground()), () -> gp.audio.toggleMuteInBackground()));
         audioItems.add(new Item(() -> "Wyciszenie (F8): " + on(gp.audio.isMuted()), () -> gp.audio.toggleMute()));
         for(int i=0;i<AudioDirector.TRACKS.length;i++) {
             if (AudioDirector.isChapterZeroTrack(i)) continue;
@@ -306,8 +309,18 @@ public class ModMenu {
                 item("Story Editor — sceny i podgląd historii", () -> storyEditor.run()),
                 item("Ekran startowy — padaczka i AI (podgląd)", () -> { close(); gp.startupScreen.begin(); }),
                 item("Notatka dewelopera — okienko po menu (podgląd)", () -> { close(); gp.developerNote.show(); }),
+                item("Okno ustawień startowych (zapisuje zmiany)", () -> ui.SetupWindow.preview(gp)),
+                item("Test raportu błędu (zamyka grę)", () -> gp.debugCrash()),
                 item("Plansza PROLOGUE (podgląd)", () -> { close(); gp.titleCard.show(gp.narrative.get("title.prologue.text"), true, false); }),
-                item("Dodaj slime obok gracza", this::spawnSlime),
+                item("Dodaj slime obok gracza", () -> spawnNearby(new Enemy_Slime(gp), "slime")),
+                item("Dodaj slime kolczasty obok gracza", () -> spawnNearby(new entity.enemy.Enemy_SpikySlime(gp), "slime kolczasty")),
+                item("Dodaj slime kamienny (odbija strzały)", () -> spawnNearby(new entity.enemy.Enemy_Reflector(gp), "slime kamienny")),
+                item("Dodaj szkielet obok gracza", () -> spawnNearby(new entity.enemy.Enemy_Skeleton(gp), "szkielet")),
+                new Item(() -> "Tempo tekstu dialogów: " + textSpeedLabel(),
+                        () -> gp.comfort.cycleTextSpeed(1), d -> gp.comfort.cycleTextSpeed(d)),
+                new Item(() -> "Jasność obrazu: " + gp.visuals.brightness() + "%",
+                        () -> gp.visuals.changeBrightness(1), d -> gp.visuals.changeBrightness(d)),
+                item("Ikony rozmówców w dialogu (podgląd)", () -> { close(); previewSpeakerIcons(); }),
                 new Item(() -> "Serduszka ze slime w runie: "
                         + (gp.debugSettings.areSlimeHeartsGuaranteed() ? "100% (test)" : "20%"),
                         () -> gp.debugSettings.toggleSlimeHeartsGuaranteed()),
@@ -551,17 +564,32 @@ public class ModMenu {
         else feedback = "Brak aktywnej walki do restartu";
     }
 
-    private void spawnSlime() {
-        Enemy_Slime slime = new Enemy_Slime(gp);
+    private String textSpeedLabel() {
+        return switch (gp.comfort.textSpeed()) {
+            case SLOW -> "wolne";
+            case NORMAL -> "normalne";
+            case FAST -> "szybkie";
+            case INSTANT -> "od razu";
+        };
+    }
+
+    private void previewSpeakerIcons() {
+        gp.dialogueManager.clear();
+        for (String name : new String[]{"BYT", "You", "Aldous", "Mara", "", "Stranger"}) {
+            gp.dialogueManager.queueBlocking(new DialogueSpeaker(name, null, new Color(200, 190, 170)), "Icon preview.");
+        }
+    }
+
+    private void spawnNearby(entity.enemy.Enemy enemy, String label) {
         int col = gp.player.worldX / gp.tileSize, row = gp.player.worldY / gp.tileSize;
         int[][] offsets = {{2,0},{-2,0},{0,2},{0,-2},{2,2},{-2,2},{2,-2},{-2,-2}};
         for (int[] offset : offsets) {
             int c = col + offset[0], r = row + offset[1];
             if (c < 0 || r < 0 || c >= gp.tileM.getWorldCols() || r >= gp.tileM.getWorldRows()) continue;
             int x = c * gp.tileSize, y = r * gp.tileSize;
-            if (!gp.cChecker.isPlayerPositionBlocked(slime,x,y) && !gp.cChecker.checkPlayerAt(slime,x,y)) {
-                gp.entities.addEnemy(slime,c,r);
-                feedback = "Dodano slime na wolnym polu"; return;
+            if (!gp.cChecker.isPlayerPositionBlocked(enemy,x,y) && !gp.cChecker.checkPlayerAt(enemy,x,y)) {
+                gp.entities.addEnemy(enemy,c,r);
+                feedback = "Dodano: " + label; return;
             }
         }
         feedback = "Brak wolnego miejsca w pobliżu";

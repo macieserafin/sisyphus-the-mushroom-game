@@ -34,9 +34,9 @@ public final class EnemyShot {
     public double growth = 0;
     public double thickness = 10;
 
-    public Color body = new Color(0x24AE21);
-    public Color core = new Color(0xCDEFB9);
-    public Color edge = new Color(0x08270A);
+    public Color body = new Color(0xB63F37);
+    public Color core = new Color(0xF2E3CC);
+    public Color edge = new Color(0x2A0C10);
 
     // Optional animated art; collision and sword cutting still follow the shot kind.
     public BufferedImage[] spriteFrames;
@@ -70,9 +70,9 @@ public final class EnemyShot {
         s.radius = 14;
         s.damage = 1;
         s.knockback = 9;
-        s.body = new Color(0x572675);
-        s.core = new Color(0xCF9FE9);
-        s.edge = new Color(0x190922);
+        s.body = new Color(0x666872);
+        s.core = new Color(0xE2E4E2);
+        s.edge = new Color(0x1E1D22);
         return s;
     }
 
@@ -94,7 +94,7 @@ public final class EnemyShot {
         s.maxAge = (int) Math.ceil(maxRadius / growth);
         s.thickness = 12;
         s.knockback = 10;
-        s.body = new Color(0x50C73B);
+        s.body = new Color(0xCB6A5A);
         s.core = new Color(0xECE9C7);
         return s;
     }

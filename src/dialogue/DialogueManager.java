@@ -117,7 +117,7 @@ public class DialogueManager {
         }
 
         beginLine(line);
-        ambientFramesLeft = line.durationFrames();
+        ambientFramesLeft = ambientFrames(line);
         ambientCooldownFramesLeft = AMBIENT_COOLDOWN_FRAMES;
     }
 
@@ -212,7 +212,7 @@ public class DialogueManager {
         if (line != null && (currentLine == null || currentLine.mode() != line.mode()))
             gp.audioDirector.dialogueEffect(audio.Sound.DIALOGUE_OPEN);
         currentLine = line;
-        ambientFramesLeft = line == null ? 0 : line.durationFrames();
+        ambientFramesLeft = line == null ? 0 : ambientFrames(line);
         visibleCharacters = line == null || line.text().isEmpty() ? 0 : 1;
         typewriterFrameCounter = 0;
 
@@ -230,9 +230,18 @@ public class DialogueManager {
                     : GameState.DIALOGUE;
         }
 
-        if (line.typewriterSpeedFrames() == 0) {
+        if (typingFrames(line) == 0) {
             revealCurrentLine();
         }
+    }
+
+    private int typingFrames(DialogueLine line) {
+        return gp.comfort.textSpeed().frames(line.typewriterSpeedFrames());
+    }
+
+    private int ambientFrames(DialogueLine line) {
+        int slower = Math.max(0, typingFrames(line) - line.typewriterSpeedFrames());
+        return line.durationFrames() + slower * line.text().length();
     }
 
     private void updateTypewriter() {
@@ -240,7 +249,7 @@ public class DialogueManager {
             return;
         }
 
-        int speed = currentLine.typewriterSpeedFrames();
+        int speed = typingFrames(currentLine);
         if (speed == 0) {
             revealCurrentLine();
             return;

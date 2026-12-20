@@ -111,13 +111,16 @@ public class DisplayManager {
         SwingUtilities.invokeLater(() -> apply(next));
     }
 
-    public void restoreSaved() {
-        Mode saved;
+    Mode savedMode() {
         try {
-            saved = Mode.valueOf(gp.settings.getString(MODE_KEY, Mode.WINDOWED.name()));
+            return Mode.valueOf(gp.settings.getString(MODE_KEY, Mode.WINDOWED.name()));
         } catch (IllegalArgumentException e) {
-            return;
+            return Mode.WINDOWED;
         }
+    }
+
+    public void restoreSaved() {
+        Mode saved = savedMode();
         if (saved != Mode.WINDOWED) {
             mode = saved;
             SwingUtilities.invokeLater(() -> apply(saved));

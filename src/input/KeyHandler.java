@@ -159,7 +159,7 @@ public class KeyHandler implements KeyListener {
             if (code == KeyEvent.VK_2) {
                 twoPressed = true;
             }
-            if (code == KeyEvent.VK_F3) {
+            if (code == KeyEvent.VK_F3 && (gp.developer.debugMenu() || gp.debugSettings.isOverlayEnabled())) {
                 gp.debugSettings.toggleOverlay();
             }
             if (code == KeyEvent.VK_F7) {
@@ -168,10 +168,10 @@ public class KeyHandler implements KeyListener {
             if (code == KeyEvent.VK_F6) {
                 gp.ui.showMessage(gp.lighting.toggle() ? "Lighting on" : "Lighting off");
             }
-            if (code == KeyEvent.VK_F4 && gp.debugSettings.isOverlayEnabled()) {
+            if (code == KeyEvent.VK_F4 && gp.developer.debugMenu() && gp.debugSettings.isOverlayEnabled()) {
                 gp.debugDamageActiveBoss(100);
             }
-            if (code == KeyEvent.VK_F5 && gp.debugSettings.isOverlayEnabled()) {
+            if (code == KeyEvent.VK_F5 && gp.developer.debugMenu() && gp.debugSettings.isOverlayEnabled()) {
                 gp.debugReloadArt();
             }
 
@@ -284,6 +284,13 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_ENTER) {
             enterPressed = false;
         }
+    }
+
+    public void releaseAll() {
+        clearGameplayInput();
+        confirmHeld = false;
+        muteHeld = false;
+        documentEscapeHeld = false;
     }
 
     public void clearGameplayInput() {

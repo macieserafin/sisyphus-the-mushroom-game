@@ -42,7 +42,7 @@ public class Ambience {
         boolean clouds;
         Color sporeColor = Palette.GOO_LIGHT;
         float wind = 1f;
-        float cloudShade = 0.16f;
+        float cloudShade = 0.10f;
     }
 
     private static final class Particle {
@@ -63,8 +63,8 @@ public class Ambience {
     private final Random random = new Random(11);
     private final Particle[] particles = new Particle[MAX_PARTICLES];
     private final Particle[] emitted = new Particle[MAX_EMITTED];
-    private final Cloud[] clouds = new Cloud[10];
-    private final BufferedImage[] cloudSprites = new BufferedImage[5];
+    private final Cloud[] clouds = new Cloud[5];
+    private final BufferedImage[] cloudSprites = new BufferedImage[3];
     private final Map<Long, Color> colors = new HashMap<>();
     private final double[] actorX = new double[MAX_ACTORS];
     private final double[] actorY = new double[MAX_ACTORS];
@@ -88,12 +88,11 @@ public class Ambience {
         }
         for (int i = 0; i < clouds.length; i++) {
             Cloud c = new Cloud();
-            c.x = random.nextDouble() * CLOUD_PERIOD_X;
-            c.y = random.nextDouble() * CLOUD_PERIOD_Y;
-            boolean streak = i >= 7;
-            c.sprite = streak ? 4 : random.nextInt(4);
-            c.speed = streak ? 0.9 + random.nextDouble() * 0.4 : 0.25 + random.nextDouble() * 0.2;
-            c.alpha = streak ? 0.5f : 1f;
+            c.x = (i + random.nextDouble() * 0.5) * CLOUD_PERIOD_X / clouds.length;
+            c.y = ((i * 2 % clouds.length) + random.nextDouble() * 0.5) * CLOUD_PERIOD_Y / clouds.length;
+            c.sprite = i % cloudSprites.length;
+            c.speed = 0.2 + random.nextDouble() * 0.15;
+            c.alpha = 0.75f + random.nextFloat() * 0.25f;
             clouds[i] = c;
         }
     }
@@ -391,7 +390,7 @@ public class Ambience {
             p.sparkles = 16;
             p.ripples = 5;
             p.clouds = true;
-            p.cloudShade = 0.24f;
+            p.cloudShade = 0.11f;
         } else if (path.contains("level1_forest")) {
             p.pollen = 30;
             p.dayPollen = 26;
@@ -401,7 +400,7 @@ public class Ambience {
             p.sparkles = 20;
             p.ripples = 6;
             p.clouds = true;
-            p.cloudShade = 0.26f;
+            p.cloudShade = 0.12f;
         } else if (path.contains("boss_slime_arena")) {
             p.dust = 24;
             p.spores = 14;
@@ -556,38 +555,51 @@ public class Ambience {
     }
 
     private static BufferedImage makeCloudSprite(int variant) {
-        Random r = new Random(100 + variant);
-        boolean streak = variant == 4;
-        int w = streak ? 340 : 300;
-        int h = streak ? 34 : 180;
-        int blobs = streak ? 3 : 5;
-        double[][] e = new double[blobs][4];
-        for (int i = 0; i < blobs; i++) {
-            e[i][0] = w * (0.25 + 0.5 * r.nextDouble());
-            e[i][1] = h * (0.35 + 0.3 * r.nextDouble());
-            e[i][2] = w * (streak ? 0.3 : 0.18 + 0.12 * r.nextDouble());
-            e[i][3] = h * (streak ? 0.4 : 0.25 + 0.2 * r.nextDouble());
-        }
+        int w = 190 + variant * 30;
+        int h = 110 + variant * 14;
+        Random r = new Random(40 + variant);
+        float[][] coarse = cloudLattice(r, 9, 7);
+        float[][] fine = cloudLattice(r, 17, 13);
         BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
-                double density = 0;
-                for (double[] b : e) {
-                    double dx = (x - b[0]) / b[2];
-                    double dy = (y - b[1]) / b[3];
-                    density = Math.max(density, 1 - Math.sqrt(dx * dx + dy * dy));
-                }
-                if (density <= 0) {
+                double dx = (x - w / 2.0) / (w / 2.0);
+                double dy = (y - h / 2.0) / (h / 2.0);
+                double edge = 1 - (dx * dx + dy * dy);
+                if (edge <= 0) {
                     continue;
                 }
-                double f = Math.min(1, density * 1.6);
+                double noise = 0.7 * cloudNoise(coarse, x / (double) w, y / (double) h)
+                        + 0.3 * cloudNoise(fine, x / (double) w, y / (double) h);
+                double f = Math.max(0, Math.min(1, (edge * 0.75 + noise - 0.62) * 1.25));
                 int alpha = (int) Math.round(255 * f * f * (3 - 2 * f));
-                image.setRGB(x, y, (alpha << 24) | 0x0B1A24);
+                image.setRGB(x, y, (alpha << 24) | 0x1B2B30);
             }
         }
         return image;
     }
 
+    private static float[][] cloudLattice(Random r, int columns, int rows) {
+        float[][] lattice = new float[rows][columns];
+        for (float[] row : lattice) {
+            for (int i = 0; i < columns; i++) {
+                row[i] = r.nextFloat();
+            }
+        }
+        return lattice;
+    }
+
+    private static double cloudNoise(float[][] lattice, double u, double v) {
+        double x = u * (lattice[0].length - 1);
+        double y = v * (lattice.length - 1);
+        int x0 = (int) x;
+        int y0 = (int) y;
+        double tx = (x - x0) * (x - x0) * (3 - 2 * (x - x0));
+        double ty = (y - y0) * (y - y0) * (3 - 2 * (y - y0));
+        double top = lattice[y0][x0] * (1 - tx) + lattice[y0][x0 + 1] * tx;
+        double bottom = lattice[y0 + 1][x0] * (1 - tx) + lattice[y0 + 1][x0 + 1] * tx;
+        return top * (1 - ty) + bottom * ty;
+    }
 
     public void drawLow(Graphics2D g2) {
         drawParticles(g2, false);

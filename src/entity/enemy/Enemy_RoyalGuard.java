@@ -9,7 +9,6 @@ import object.HeartPickup;
 import world.render.EffectsManager;
 
 import java.awt.*;
-import java.util.Map;
 import java.util.Random;
 
 // Guards do not die: their health is a stun bar. Emptied, a guard stays down (no moving, no attacking) until the King
@@ -38,18 +37,7 @@ public class Enemy_RoyalGuard extends Enemy_Slime {
 
     private static final int SPIT_PERIOD = 260;
 
-    private static final Map<Integer, Integer> CRYSTAL_PALETTE = Map.of(
-            0xFF08270A, 0xFF190922,
-            0xFF0B4A10, 0xFF281235,
-            0xFF107416, 0xFF3F1D5C,
-            0xFF17931A, 0xFF592D7F,
-            0xFF24AE21, 0xFF7842A2,
-            0xFF50C73B, 0xFF9D6CC5,
-            0xFFCDEFB9, 0xFFECE0F8,
-            0xFF08400C, 0xFF190922,
-            0xFF07360A, 0xFF190922
-    );
-    private static final Color[] CRYSTAL_SHARDS = {new Color(0xECE0F8), new Color(0x9D6CC5), new Color(0x592D7F)};
+    private static final Color[] CRYSTAL_SHARDS = {new Color(0xE2E4E2), new Color(0x7F828B), new Color(0x3A3A42)};
 
     public final Kind kind;
     private final Random random = new Random();
@@ -64,7 +52,7 @@ public class Enemy_RoyalGuard extends Enemy_Slime {
     public Enemy_RoyalGuard(GamePanel gp, Enemy_SlimeKing king, Kind kind) {
         super(gp, true);
         this.kind = kind;
-        setupEnemyStats(kind == Kind.CRYSTAL ? "Crystal Guard" : "Gel Guard", kind == Kind.CRYSTAL ? CRYSTAL_STUN_BAR : GEL_STUN_BAR, 1, 1);
+        setupEnemyStats(kind == Kind.CRYSTAL ? "Stone Guard" : "Gel Guard", kind == Kind.CRYSTAL ? CRYSTAL_STUN_BAR : GEL_STUN_BAR, 1, 1);
         mushroomValue = 3;
         experienceValue = 0; // Guards are stunned, then dissolved by the King, rather than killed.
         setupCollisionAreas(
@@ -73,7 +61,7 @@ public class Enemy_RoyalGuard extends Enemy_Slime {
         );
         artScale = 5;
         if (kind == Kind.CRYSTAL) {
-            useVariant("crystal_guard", CRYSTAL_PALETTE, true);
+            useVariant("_stone");
         }
         specialCooldown = 120 + random.nextInt(120);
         spitTimer = 120;
@@ -100,7 +88,7 @@ public class Enemy_RoyalGuard extends Enemy_Slime {
         specialCooldown = 90 + random.nextInt(90);
         alert();
         Rectangle box = getWorldHitBox();
-        Color main = kind == Kind.CRYSTAL ? new Color(0x9D6CC5) : new Color(0x50C73B);
+        Color main = kind == Kind.CRYSTAL ? new Color(0xA2A5AA) : new Color(0xCB6A5A);
         gp.effects.text(box.getCenterX(), box.y - 20, "RECOVERED", main, 1);
         gp.effects.ring(box.getCenterX(), box.getCenterY(), 60, 14, main, false);
     }
@@ -276,7 +264,7 @@ public class Enemy_RoyalGuard extends Enemy_Slime {
                     Rectangle box = getWorldSolidArea();
                     gp.effects.dust(box.getCenterX() - 30, box.getMaxY(), -1, 0, 6);
                     gp.effects.dust(box.getCenterX() + 30, box.getMaxY(), 1, 0, 6);
-                    gp.effects.ring(box.getCenterX(), box.getMaxY(), 90, 16, new Color(0x81D866), true);
+                    gp.effects.ring(box.getCenterX(), box.getMaxY(), 90, 16, new Color(0xD9978A), true);
                     gp.effects.burst(box.getCenterX(), box.getCenterY(), 12, 3.0, EffectsManager.GOO);
                     gp.effects.shake(10, 6);
                     startMove(Move.LEAP_LAND);
@@ -295,9 +283,9 @@ public class Enemy_RoyalGuard extends Enemy_Slime {
 
     private void bonk() {
         Rectangle box = getWorldHitBox();
-        gp.effects.text(box.getCenterX(), box.y - 20, "BONK!", new Color(0xECE0F8), 2);
+        gp.effects.text(box.getCenterX(), box.y - 20, "BONK!", new Color(0xE2E4E2), 2);
         gp.effects.burst(box.getCenterX() + dirX * 30, box.getCenterY() + dirY * 30, 14, 3.4, CRYSTAL_SHARDS);
-        gp.effects.ring(box.getCenterX() + dirX * 30, box.getCenterY() + dirY * 30, 50, 12, new Color(0xECE0F8), false);
+        gp.effects.ring(box.getCenterX() + dirX * 30, box.getCenterY() + dirY * 30, 50, 12, new Color(0xE2E4E2), false);
         gp.effects.shake(12, 8);
         startMove(Move.BONK);
     }
@@ -313,8 +301,8 @@ public class Enemy_RoyalGuard extends Enemy_Slime {
         toX = Math.max(minX, Math.min(maxX, px));
         toY = Math.max(minY, Math.min(maxY, py));
         EnemyShot zone = EnemyShot.zone(this, toX, toY - 8, 70, LEAP_CROUCH_TICKS + LEAP_AIR_TICKS);
-        zone.body = new Color(0x24AE21);
-        zone.core = new Color(0xCDEFB9);
+        zone.body = new Color(0xB63F37);
+        zone.core = new Color(0xF2E3CC);
         gp.enemyShots.add(zone);
         startMove(Move.LEAP_CROUCH);
     }

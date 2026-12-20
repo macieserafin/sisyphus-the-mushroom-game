@@ -238,7 +238,7 @@ public class Enemy_SlimeKing extends Enemy {
         return HitResult.APPLIED;
     }
 
-    private static final Color[] CRYSTAL_SHARDS = {new Color(0xD5BFEB), new Color(0x8F55B5), new Color(0x552575)};
+    private static final Color[] CRYSTAL_SHARDS = {new Color(0xE2E4E2), new Color(0x7F828B), new Color(0x3A3A42)};
 
 
     @Override
@@ -453,11 +453,11 @@ public class Enemy_SlimeKing extends Enemy {
             Color[] colors = shell == Shell.CRYSTAL ? CRYSTAL_SHARDS : EffectsManager.GOO;
             gp.effects.burst(box.getCenterX(), box.getCenterY(), 26, 3.6, colors);
             gp.effects.ring(box.getCenterX(), box.getCenterY(), 150, 20, colors[1], false);
-            gp.effects.text(box.getCenterX(), box.y - 30, shell == Shell.CRYSTAL ? "CRYSTAL SHELL" : "SOFT GEL", colors[0], 2);
+            gp.effects.text(box.getCenterX(), box.y - 30, shell == Shell.CRYSTAL ? "STONE SHELL" : "SOFT GEL", colors[0], 2);
             gp.effects.shake(8, 5);
             if (shell == Shell.CRYSTAL && !crystalHintShown) {
                 crystalHintShown = true;
-                gp.ui.showMessage("Crystal shell: bullets bounce off. Use the blade!");
+                gp.ui.showMessage("Stone shell: bullets bounce off. Use the blade!");
             } else if (shell == Shell.GEL && !gelHintShown) {
                 gelHintShown = true;
                 gp.ui.showMessage("Soft gel: the blade sinks in. Shoot him!");
@@ -466,7 +466,7 @@ public class Enemy_SlimeKing extends Enemy {
     }
 
     private Color nextShellColor() {
-        return shell == Shell.GEL ? new Color(0x8F55B5) : new Color(0x42B83C);
+        return shell == Shell.GEL ? new Color(0xA2A5AA) : new Color(0xCB6A5A);
     }
 
     private boolean shellFlicker() {
@@ -858,7 +858,7 @@ public class Enemy_SlimeKing extends Enemy {
         minion.alert();
         minions.add(minion);
         gp.effects.burst(minion.worldX + gp.tileSize / 2.0, minion.worldY + gp.tileSize / 2.0, 14, 3.0, EffectsManager.GOO);
-        gp.effects.ring(minion.worldX + gp.tileSize / 2.0, minion.worldY + gp.tileSize * 0.9, 50, 16, new Color(0xAED58D), true);
+        gp.effects.ring(minion.worldX + gp.tileSize / 2.0, minion.worldY + gp.tileSize * 0.9, 50, 16, new Color(0xDDAA9C), true);
     }
 
     // Summoned slimes are the way to heal in this long fight: most of them drop a heart, always when the player is low.
@@ -931,7 +931,7 @@ public class Enemy_SlimeKing extends Enemy {
         gp.effects.flash(24, Color.WHITE, 0.6f);
         gp.effects.shake(40, 14);
         for (int i = 0; i < 4; i++) {
-            gp.effects.ring(cx, cy, 120 + i * 70, 20 + i * 8, i % 2 == 0 ? new Color(0x42B83C) : new Color(0xDEAE4C), i % 2 == 1);
+            gp.effects.ring(cx, cy, 120 + i * 70, 20 + i * 8, i % 2 == 0 ? new Color(0xCB6A5A) : new Color(0xDEAE4C), i % 2 == 1);
         }
         gp.effects.burst(cx, cy, 60, 6.0, EffectsManager.GOO);
         gp.effects.burst(cx, cy - 40, 24, 4.0, EffectsManager.GOLD);
@@ -1144,7 +1144,7 @@ public class Enemy_SlimeKing extends Enemy {
         Rectangle box = getWorldHitBox();
         double cx = box.getCenterX();
         double cy = box.getCenterY() - lift * ART_SCALE;
-        lighting.addShadowed(cx, cy, 240, shell == Shell.GEL ? world.render.Palette.GOO_LIGHT : world.render.Palette.PURPLE_CAP, 0.85f, 0.04f);
+        lighting.addShadowed(cx, cy, 240, shell == Shell.GEL ? world.render.Palette.GOO_LIGHT : world.render.Palette.STONE_LIGHT, 0.85f, 0.04f);
         lighting.add(cx, cy - 66, 90, world.render.Palette.FIRE, 0.7f, 0.12f);
     }
 

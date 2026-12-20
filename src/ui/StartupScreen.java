@@ -18,21 +18,27 @@ public class StartupScreen {
                     "If you or anyone in your family has a history of epilepsy or seizures, consult a doctor before playing.",
                     "Stop playing immediately and consult a doctor if you experience dizziness, altered vision, "
                             + "eye or muscle twitching, loss of awareness, disorientation or convulsions."),
-                    "Screen flashes and camera shake can be reduced in OPTIONS."),
-            new Card("USE OF AI", List.of(
-                    "The engine and the foundations of this game were built from scratch by me, by hand.",
-                    "As AI tools developed over time, I also began using them to help generate code, "
-                            + "while keeping my own architectural decisions, my original style "
-                            + "and the foundations I had built before.",
-                    "A few temporary graphics in this build were also created with AI. "
-                            + "They are placeholders while the game is in development."),
-                    "Thank you for playing."));
+                    "Screen flashes and camera shake can be reduced in OPTIONS - GAME."),
+            new Card("A NOTE ON AI", List.of(
+                    "The development of this game began in 2024, with its core mechanics and foundations "
+                            + "built without the assistance of artificial intelligence.",
+                    "Over time, as AI technology evolved and new possibilities emerged, I gradually began "
+                            + "incorporating these tools into my development process, including the creation "
+                            + "of visual assets, programming, and debugging.",
+                    "While the tools have changed, the original vision, creative direction, and passion "
+                            + "behind this project remain my own.",
+                    "I believe in transparency and understand that not everyone is comfortable with the use of AI "
+                            + "in video games. If this goes against your personal values or preferences, I fully respect "
+                            + "your decision to close the game and choose not to continue."),
+                    "There is no obligation to play, and I appreciate you taking the time to read this message."));
 
     static final int FADE_FRAMES = 24;
     static final int SKIP_AFTER_FRAMES = 45;
     static final int MIN_CARD_FRAMES = 480;
     static final int BASE_CARD_FRAMES = 180;
     static final int FRAMES_PER_WORD = 18;
+    static final int BODY_SIZE = 20;
+    static final int MIN_BODY_SIZE = 15;
 
     public static int cardFrames(Card card) {
         int words = 0;
@@ -106,18 +112,30 @@ public class StartupScreen {
 
         int margin = 84;
         int textWidth = w - margin * 2;
-        Font body = UiFonts.of(Font.PLAIN, 20);
-        g2.setFont(body);
-        FontMetrics fm = g2.getFontMetrics();
-        List<List<String>> blocks = new ArrayList<>();
-        int lineHeight = fm.getHeight() + 2;
         int gap = 14;
-        int bodyHeight = 0;
-        for (String paragraph : current.paragraphs()) {
-            List<String> lines = wrap(paragraph, fm, textWidth);
-            blocks.add(lines);
-            bodyHeight += lines.size() * lineHeight + gap;
-        }
+        int size = BODY_SIZE;
+        Font body, noteFont;
+        FontMetrics fm, noteMetrics;
+        List<List<String>> blocks;
+        List<String> noteLines;
+        int lineHeight, noteHeight, bodyHeight;
+        do {
+            body = UiFonts.of(Font.PLAIN, size);
+            noteFont = UiFonts.of(Font.BOLD, size - 2);
+            fm = g2.getFontMetrics(body);
+            noteMetrics = g2.getFontMetrics(noteFont);
+            lineHeight = fm.getHeight() + 2;
+            noteHeight = noteMetrics.getHeight() + 2;
+            blocks = new ArrayList<>();
+            bodyHeight = 0;
+            for (String paragraph : current.paragraphs()) {
+                List<String> lines = wrap(paragraph, fm, textWidth);
+                blocks.add(lines);
+                bodyHeight += lines.size() * lineHeight + gap;
+            }
+            noteLines = wrap(current.note(), noteMetrics, textWidth);
+            bodyHeight += (noteLines.size() - 1) * noteHeight;
+        } while (bodyHeight > h - 270 && --size >= MIN_BODY_SIZE);
         int top = Math.max(60, (h - bodyHeight - 150) / 2);
 
         UiSkin.header(g2, w / 2, top, current.title());
@@ -132,10 +150,11 @@ public class StartupScreen {
         }
         UiSkin.divider(g2, w / 2 - 90, y, 180);
         y += 30;
-        Font noteFont = UiFonts.of(Font.BOLD, 18);
         g2.setFont(noteFont);
-        FontMetrics noteMetrics = g2.getFontMetrics();
-        shadowed(g2, current.note(), (w - noteMetrics.stringWidth(current.note())) / 2, y, UiSkin.GOLD);
+        for (String line : noteLines) {
+            shadowed(g2, line, (w - noteMetrics.stringWidth(line)) / 2, y, UiSkin.GOLD);
+            y += noteHeight;
+        }
 
         drawProgress(g2, w, h);
         g2.setComposite(previous);
