@@ -35,6 +35,7 @@ public class ModMenu {
     private int narrativeScene;
     private int narrativeFact;
     private int reworkDocument;
+    private int lessonSkill;
     private static final int[][] FOREST_POINTS={{22,108},{38,104},{11,81},{46,92},{59,68},{21,54},{31,41},{45,18},{97,13},{84,64},{109,100},{136,97},{142,69},{121,58},{118,31},{146,8}};
     private static final String[] FOREST_NAMES={"A — Start","B — Południowe pętle","C — Dojo","D — Dolinka","E — Stanowisko","F — Ellis nad strumieniem","G — Torba i korzenie","H — Północne dolinki","I — Grzbiet","J — Główny labirynt","K — Kamieniołom","L — Jeziora","M — Wschodni labirynt","N — Grzybnia","O — Druga dolina","P — Kotwica"};
     private record Item(Supplier<String> label, Runnable action, IntConsumer adjust) {
@@ -104,7 +105,7 @@ public class ModMenu {
         pages.put(Page.REWORK, List.of(
             new Item(()->"Etap: "+gp.chapterOne.stage(),()->feedback=gp.narrative.status()),
             item("Przebudzenie od początku (podgląd)",()->narrativePreview(()->gp.narrative.debug("begin"))),
-            item("Wioska — cztery wizyty zaliczone",()->narrativePreview(()->gp.chapterOne.debug("visits"))),
+            item("Wioska — wszystkie wizyty zaliczone",()->narrativePreview(()->gp.chapterOne.debug("visits"))),
             item("Pochodnia w drugiej ręce nocą",()->narrativePreview(()->{
                 gp.campaign.debugLifeCycle(false);
                 gp.narrative.state.hour(0);
@@ -123,6 +124,12 @@ public class ModMenu {
             item("Stanowisko — lektura i pokaz regeneracji",()->narrativePreview(()->gp.chapterOne.debug("station"))),
             item("Ruda — kilof przyznany, przy złożu",()->narrativePreview(()->gp.chapterOne.debug("ore"))),
             item("Teren Kuro — scena wąwozu",()->narrativePreview(()->gp.chapterOne.debug("dojo"))),
+            item("Kamera na quest — pierwsze żelazo",()->narrativePreview(()->gp.chapterOne.debug("sightOre"))),
+            item("Kamera na quest — pierwszy slime",()->narrativePreview(()->gp.chapterOne.debug("sightSlime"))),
+            item("Kamera na quest — teren Kuro",()->narrativePreview(()->gp.chapterOne.debug("sightDojo"))),
+            item("Kamera na quest — obóz Ellisa",()->narrativePreview(()->gp.chapterOne.debug("sightEllis"))),
+            item("Kamera na quest — torba Ellisa",()->narrativePreview(()->gp.chapterOne.debug("sightSatchel"))),
+            item("Plecak — otrzymany kilof",()->narrativePreview(()->{gp.forest.acceptWithoutSave("smith");gp.inventory.open();})),
             item("Odtwórz skrzynię z sercem w grocie i podejdź",()->narrativePreview(gp.forest::previewGrotto)),
             item("Kamień — scena odkrycia",()->narrativePreview(()->gp.chapterOne.debug("stone"))),
             item("Powrót na plac i rozmowa o kotwicach",()->narrativePreview(()->gp.chapterOne.debug("arrival"))),
@@ -146,7 +153,7 @@ public class ModMenu {
             item("Przed bossem — nowy przebieg",()->narrativePreview(()->gp.narrative.debug("beforeBoss"))),
             item("Po raporcie — nowy przebieg",()->narrativePreview(()->gp.narrative.debug("afterBoss"))),
             item("Rozpocznij nowy przebieg (podgląd)",()->narrativePreview(()->gp.narrative.debug("begin"))),
-            item("Zalicz cztery wizyty (podgląd)",()->narrativePreview(()->gp.narrative.debug("visits"))),
+            item("Zalicz wszystkie wizyty (podgląd)",()->narrativePreview(()->gp.narrative.debug("visits"))),
             new Item(()->"Scena: "+narrativeSceneId(),()->narrativePreview(()->gp.narrative.debug("scene:"+narrativeSceneId())),d->narrativeScene+=d),
             item("Test notatki w scenie — Esc: zamknij",()->narrativePreview(()->gp.narrative.showDocument("friendPage"))),
             item("Notatka w scenie — dialog czeka na przeczytanie",()->narrativePreview(()->gp.narrative.previewSource("docWait",List.of("!action read friendPage","!await read","[overlay]","aldous: You read all of it. Good.")))),
@@ -158,10 +165,13 @@ public class ModMenu {
             item("Mapa (M) — zoom, Spacja: gracz, Home: całość",()->narrativePreview(()->gp.worldMap.open())),
             item("Mapa — wszystkie znaczniki",()->narrativePreview(()->gp.worldMap.debugAll())),
             item("Wyzeruj mgłę mapy i minimapy (poza lobby)",()->narrativePreview(()->gp.exploration.clear(gp.tileM.currentMapPath()))),
-            item("Quest w pobliżu podczas walki",()->playAction(()->gp.ui.showMessage(gp.narrative.get("ui.quest.combat")))),
+            item("Quest w pobliżu podczas walki — baner",()->narrativePreview(()->gp.chapterOne.debug("questCombat"))),
+            item("Samouczek: zmiana broni",()->narrativePreview(()->gp.prologueTutorialManager.showWeaponLesson(false))),
+            item("Samouczek: mocny cios po zmianie",()->narrativePreview(()->gp.prologueTutorialManager.showWeaponLesson(true))),
             item("Samouczek: znaczniki zadań",()->narrativePreview(()->gp.narrative.showPopup("quests",true))),
             item("Samouczek: dzień i noc",()->narrativePreview(()->gp.narrative.showPopup("dayNight",true))),
-            item("Samouczek: walka w lesie",()->narrativePreview(()->gp.narrative.showPopup("forestCombat",true))),
+            item("Samouczek: questy w lesie",()->narrativePreview(()->gp.narrative.showPopup("forestCombat",true))),
+            item("Samouczek: zapowiedź drzewka w dojo",()->narrativePreview(()->gp.narrative.showPopup("dojo",true))),
             item("Samouczek: trening u Kuro",()->narrativePreview(()->gp.narrative.showPopup("kuro",true))),
             item("Test popupu",()->narrativePreview(()->gp.narrative.debug("popup"))),
             item("Dodaj godzinę (podgląd)",()->narrativePreview(()->gp.narrative.debug("hour"))),
@@ -248,6 +258,19 @@ public class ModMenu {
             progress.add(new Item(() -> (gp.progression.hasSkill(skill) ? "[x] " : "[ ] ") + "Umiejętność: " + skill.title,
                     () -> toggleSkill(skill)));
         }
+        progress.addAll(List.of(
+                new Item(() -> "Punkty umiejętności: " + gp.progression.skillPoints() + "  (A/D ±1)",
+                        () -> gp.progression.debugAdjustSkillPoints(1), d -> gp.progression.debugAdjustSkillPoints(d)),
+                item("Drzewko umiejętności — otwórz u Kuro", () -> narrativePreview(() -> gp.chapterOne.debugSkillTree(true))),
+                item("Drzewko umiejętności — animacja nauki", () -> narrativePreview(() -> gp.chapterOne.debugSkillTree(false))),
+                new Item(() -> "Lekcja u Kuro: " + lessonSkill().title + "  (A/D: technika)",
+                        () -> narrativePreview(() -> gp.chapterOne.debugLesson(lessonSkill(), false)), d -> lessonSkill += d),
+                new Item(() -> "Powtórka lekcji: " + lessonSkill().title + "  (TAB pomija)",
+                        () -> narrativePreview(() -> gp.chapterOne.debugLesson(lessonSkill(), true)), d -> lessonSkill += d),
+                item("Pierwsze wejście do dojo — popup o drzewku", () -> narrativePreview(gp.chapterOne::debugDojoIntroduction)),
+                item("Zakończ podgląd — odtwórz stan", () -> {
+                    gp.narrative.cancel(); gp.skillLesson.reset(); gp.forest.endPreview(); returnState = GameState.PLAYING; close();
+                })));
         progress.addAll(List.of(
                 item("Naucz wszystkich umiejętności", () -> {
                     for (Skill skill : Skill.values()) if (!gp.progression.hasSkill(skill)) gp.progression.learn(skill);
@@ -547,6 +570,10 @@ public class ModMenu {
     private void adjustBanked(int delta) {
         gp.wallet.debugAdjustBanked(delta);
         feedback = "Grzyby: " + gp.wallet.banked();
+    }
+
+    private Skill lessonSkill() {
+        return Skill.values()[Math.floorMod(lessonSkill, Skill.values().length)];
     }
 
     private void toggleSkill(Skill skill) {

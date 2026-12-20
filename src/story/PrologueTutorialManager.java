@@ -65,6 +65,7 @@ public class PrologueTutorialManager {
     private static final double LOOK_MIN_DISTANCE_TILES = 4;
     private static final int SHIELD_HINT_TICKS = 6 * 60;
     private static final int SLOW_HINT_TICKS = 4 * 60;
+    private static final int MISSES_BEFORE_REMINDER = 4;
     private static final int PRACTICE_MIN_DISTANCE_TILES = 4;
     private static final int MAX_WAITING_LINES = 3;
     private static final int RING_COL = 12;
@@ -109,6 +110,7 @@ public class PrologueTutorialManager {
     private boolean swapWindowOpen;
     private int lastSwapHits;
     private int slowTicks;
+    private int missedSwaps;
     private boolean slowLineSaid;
     private Enemy lesson;
     private int practiceTotal;
@@ -264,6 +266,7 @@ public class PrologueTutorialManager {
                 spawnTutorialSword();
                 say("Take this. Don't ask where it has been.");
             }
+            case TO_SWORD -> showWeaponLesson(false);
             case STRIKE -> {
                 baseline = targetHits(true);
                 say("Closer. Steel only argues at arm's length.");
@@ -275,6 +278,8 @@ public class PrologueTutorialManager {
                 lastSwapHits = baseline;
                 swapWindowOpen = false;
                 slowTicks = 0;
+                missedSwaps = 0;
+                showWeaponLesson(true);
                 say("Now the trick. Change shape and strike in the same breath.");
                 lookAtNearest(Enemy_TrainingTarget.Kind.DUMMY);
             }
@@ -299,6 +304,10 @@ public class PrologueTutorialManager {
             default -> {
             }
         }
+    }
+
+    public void showWeaponLesson(boolean swapBonus) {
+        gp.narrative.showPopup(swapBonus ? "swap" : "weapons", true);
     }
 
     private void lookAt(double worldX, double worldY) {
@@ -358,6 +367,7 @@ public class PrologueTutorialManager {
         int hits = swapHits();
         if (swapWindowOpen && !open && hits == lastSwapHits) {
             slowTicks = SLOW_HINT_TICKS;
+            if (++missedSwaps % MISSES_BEFORE_REMINDER == 0) showWeaponLesson(true);
             if (!slowLineSaid) {
                 slowLineSaid = true;
                 say("Too slow. The opening closes as fast as it opens.");
@@ -779,11 +789,7 @@ public class PrologueTutorialManager {
     }
 
     private String aimKeys() {
-        boolean arrows = gp.controls.key(Action.AIM_UP) == java.awt.event.KeyEvent.VK_UP
-                && gp.controls.key(Action.AIM_DOWN) == java.awt.event.KeyEvent.VK_DOWN
-                && gp.controls.key(Action.AIM_LEFT) == java.awt.event.KeyEvent.VK_LEFT
-                && gp.controls.key(Action.AIM_RIGHT) == java.awt.event.KeyEvent.VK_RIGHT;
-        return arrows ? "ARROW KEYS" : key(Action.AIM_UP) + " " + key(Action.AIM_LEFT) + " " + key(Action.AIM_DOWN) + " " + key(Action.AIM_RIGHT);
+        return gp.controls.aimKeys().replace("the ", "").toUpperCase(java.util.Locale.ROOT);
     }
 
     private boolean shouldRun() {

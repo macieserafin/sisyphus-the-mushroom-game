@@ -177,7 +177,6 @@ public class LevelManager {
                 RUN_PLAYER_SPAWN_ROW * gp.tileSize
         );
         gp.aSetter.setRunFloorObject();
-        gp.aSetter.setRunFloorEnemy();
         gp.campaign.restoreMap();
         VillageScenes.addForest(gp);
         ForestScenes.objects(gp);

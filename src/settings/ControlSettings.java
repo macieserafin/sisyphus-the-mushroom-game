@@ -83,6 +83,17 @@ public class ControlSettings {
         return bindings.get(action);
     }
 
+    public String switchKeys() {
+        return separateModeKeys() ? keyName(Action.MODE_A) + " (sword) or " + keyName(Action.MODE_B) + " (gun)" : keyName(Action.MODE_A);
+    }
+
+    public String aimKeys() {
+        boolean arrows = key(Action.AIM_UP) == KeyEvent.VK_UP && key(Action.AIM_DOWN) == KeyEvent.VK_DOWN
+                && key(Action.AIM_LEFT) == KeyEvent.VK_LEFT && key(Action.AIM_RIGHT) == KeyEvent.VK_RIGHT;
+        return arrows ? "the arrow keys" : keyName(Action.AIM_UP) + " " + keyName(Action.AIM_LEFT) + " "
+                + keyName(Action.AIM_DOWN) + " " + keyName(Action.AIM_RIGHT);
+    }
+
     public String keyName(Action action) {
         return KeyEvent.getKeyText(key(action)).toUpperCase();
     }

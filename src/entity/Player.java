@@ -1237,6 +1237,10 @@ public class Player extends Entity {
     }
 
     public void interactNPC(int i){
+        if (gp.skillLesson.active()) {
+            gp.keyH.enterPressed = false;
+            return;
+        }
         if (gp.keyH.enterPressed) {
             if (i != 999) {
                 gp.entities.npcs().get(i).speak();
@@ -1282,7 +1286,7 @@ public class Player extends Entity {
     }
 
     public void pickUpObject(int i) {
-        if(i != 999){
+        if(i != 999 && !gp.skillLesson.active()){
             gp.entities.objects().get(i).onPlayerTouch(gp, this, i);
         }
     }
@@ -1738,6 +1742,14 @@ public class Player extends Entity {
     @Override
     public void takeDamage(int damage) {
         if (damage <= 0 || isHurtInvincible() || !alive) {
+            return;
+        }
+        if (gp.skillLesson.active()) {
+            hurtInvincibleCounter = HURT_INVINCIBLE_FRAMES;
+            hurtFlashTicks = HURT_FLASH_TICKS;
+            squash = 0.6;
+            gp.effects.shake(6, 3);
+            gp.playSoundEffect(Sound.SHIELD_BLOCK);
             return;
         }
 

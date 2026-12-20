@@ -3,6 +3,8 @@ package level;
 import entity.npc.NPC;
 import main.GamePanel;
 import object.ChapterObject;
+import progression.Skill;
+import story.SkillLesson;
 import tile.MapPatch;
 import ui.ChoiceMenu;
 
@@ -26,6 +28,16 @@ public final class ChapterOne {
             narrative.registerEffect("turnin." + service, () -> gp.forest.turnInWithoutSave(service));
             narrative.registerFact("materials." + service, () -> gp.forest.materialsReady(service));
         }
+        narrative.registerFact("inside.dojo", () -> Interior.DOJO.mapPath.equals(gp.tileM.currentMapPath()));
+        narrative.registerFact("training.open", () -> gp.forest.trainingOpen());
+        narrative.registerFact("iron.mined", () -> gp.forest.anyMined());
+        narrative.registerSight("ore", () -> center(nearestOre()), () -> nearestOre().onPlayerInteract(gp, gp.player));
+        narrative.registerSight("slime", () -> center(nearest(gp.entities.enemies().stream()
+                .filter(e -> e.alive && e instanceof entity.enemy.Enemy_Slime && !ForestProgress.isDojoEnemy(e.persistenceId)))), null);
+        narrative.registerSight("dojo", () -> new Point(11 * gp.tileSize + gp.tileSize / 2, 78 * gp.tileSize), null);
+        narrative.registerSight("ellis", () -> center(ellis()), () -> ellis().speak());
+        narrative.registerSight("satchel", () -> satchel() == null ? null : new Point(satchel().worldX + gp.tileSize / 2, satchel().worldY + gp.tileSize / 2),
+                () -> satchel().onPlayerInteract(gp, gp.player));
         narrative.registerFact("residue.active", () -> gp.forest.residueActive());
         narrative.registerEffect("accept.ellis", () -> gp.village.askEllisWithoutSave());
         narrative.registerEffect("settle.ellis", () -> gp.village.settleEllisWithoutSave());
@@ -64,6 +76,37 @@ public final class ChapterOne {
         narrative.registerAction("sleep_commit", a -> this::commitSleep);
         narrative.registerAction("dawn_commit", a -> () -> commitSleep(true));
         narrative.registerAction("toast", a -> () -> gp.ui.showMessage(gp.narrative.get("toast." + a[0])));
+    }
+
+    private Point center(entity.Entity entity) {
+        return entity == null ? null : new Point(entity.worldX + gp.tileSize / 2, entity.worldY + gp.tileSize / 2);
+    }
+
+    private Point center(object.ForestObject ore) {
+        return ore == null ? null : new Point(ore.worldX + gp.tileSize, ore.worldY + gp.tileSize);
+    }
+
+    private double playerDistance(int worldX, int worldY) {
+        return Math.hypot(worldX - gp.player.worldX, worldY - gp.player.worldY);
+    }
+
+    private <T extends entity.Entity> T nearest(java.util.stream.Stream<T> entities) {
+        return entities.min(java.util.Comparator.comparingDouble(e -> playerDistance(e.worldX, e.worldY))).orElse(null);
+    }
+
+    private NPC ellis() {
+        return gp.entities.npcs().stream().filter(ChapterOne::isEllis).findFirst().orElse(null);
+    }
+
+    private object.EllisNotebook satchel() {
+        return gp.entities.objects().stream().filter(o -> o instanceof object.EllisNotebook)
+                .map(o -> (object.EllisNotebook) o).findFirst().orElse(null);
+    }
+
+    private object.ForestObject nearestOre() {
+        return gp.entities.objects().stream().filter(o -> o instanceof object.ForestObject f && f.ore() && !gp.forest.mined(f.persistenceId))
+                .map(o -> (object.ForestObject) o)
+                .min(java.util.Comparator.comparingDouble(o -> playerDistance(o.worldX + gp.tileSize / 2, o.worldY + gp.tileSize / 2))).orElse(null);
     }
 
     public void placeCoreRemains() {
@@ -266,6 +309,45 @@ public final class ChapterOne {
         gp.player.updateCamera();
     }
 
+    private NPC trainingDojo() {
+        gp.skillLesson.reset();
+        departed();
+        for (String popup : gp.narrative.list("popups")) facts("popup." + popup);
+        facts("scene.room.DOJO", "scene.dojo.intro", "scene.comment.dojo", "skills.firstOpen");
+        gp.forest.debugState("dojoDone");
+        gp.levelManager.enterInterior(Interior.DOJO);
+        NPC kuro = (NPC) gp.narrative.stage.actorOrNull("dojo");
+        gp.player.setWorldPosition(kuro.worldX, kuro.worldY + gp.tileSize);
+        gp.narrative.refresh();
+        gp.clearQuestNotices();
+        return kuro;
+    }
+
+    public void debugSkillTree(boolean grow) {
+        NPC kuro = trainingDojo();
+        gp.skillTreeMenu.open(kuro);
+        if (!grow) gp.skillTreeMenu.debugCelebrate();
+    }
+
+    public void debugLesson(Skill skill, boolean repeat) {
+        NPC kuro = trainingDojo();
+        if (skill.requires != null) gp.progression.learn(skill.requires);
+        gp.progression.learn(skill);
+        if (repeat) facts(SkillLesson.practisedFact(skill));
+        else for (String fact : new String[]{SkillLesson.practisedFact(skill), "scene.skill.first", "scene." + SkillLesson.sceneId(skill)}) gp.narrative.state.remove(fact);
+        gp.skillLesson.start(skill, kuro);
+    }
+
+    public void debugDojoIntroduction() {
+        gp.skillLesson.reset();
+        opened();
+        gp.forest.debugResetServices();
+        for (Skill skill : Skill.values()) gp.progression.forget(skill);
+        facts("popup.quests", "popup.dayNight");
+        for (String fact : new String[]{"popup.dojo", "scene.room.DOJO", "scene.dojo.intro", "service.dojo.accepted", "service.dojo.ready", "service.dojo.done"}) gp.narrative.state.remove(fact);
+        gp.levelManager.enterInterior(Interior.DOJO);
+    }
+
     public void debug(String action) {
         switch (action) {
             case "visits" -> { opened(); for (String room : gp.narrative.list("requiredRooms")) gp.narrative.state.set("visit." + room); }
@@ -291,6 +373,12 @@ public final class ChapterOne {
             case "station" -> { inForest(59, 68); gp.forest.debugState("documentsOff"); gp.narrative.play("station"); }
             case "ore" -> { inForest(46, 92); gp.forest.acceptWithoutSave("smith"); gp.forest.debugState("ore"); }
             case "dojo" -> { inForest(11, 88); gp.narrative.state.remove("scene.dojoGround"); }
+            case "sightOre" -> { inForest(40, 93); gp.forest.acceptWithoutSave("smith"); gp.forest.debugState("ore"); gp.narrative.refresh(); gp.narrative.debugSight("ore"); }
+            case "sightSlime" -> { inForest(33, 66); gp.forest.acceptWithoutSave("witch"); gp.narrative.refresh(); gp.narrative.debugSight("slime"); }
+            case "sightDojo" -> { inForest(21, 88); gp.forest.acceptWithoutSave("dojo"); gp.narrative.state.remove("scene.dojoGround"); gp.narrative.refresh(); gp.narrative.debugSight("dojo"); }
+            case "sightEllis" -> { inForest(19, 59); gp.village.debugEllisState(false, false, false); gp.narrative.debugSight("ellis"); }
+            case "sightSatchel" -> { inForest(26, 43); gp.village.debugEllisState(true, false, false); gp.narrative.refresh(); gp.narrative.debugSight("satchel"); }
+            case "questCombat" -> { inForest(21, 80); gp.narrative.state.remove("scene.dojoGround"); gp.narrative.state.set("scene.sight.dojo"); gp.player.setWorldPosition(16 * gp.tileSize, 84 * gp.tileSize); gp.campaign.engage(); }
             case "stone" -> { inForest(146, 13); gp.forest.studyWithoutSave(); gp.narrative.play("anchor"); }
             case "arrival" -> { departed(); facts("world.documents", "scene.anchor"); gp.levelManager.loadHub(); gp.narrative.state.set("world.anchor"); gp.narrative.play("arrival"); }
             case "travel" -> { departed(); facts("world.documents", "scene.anchor", "scene.arrival", "world.explained", "scene.explain", "popup.anchors", "anchor.village", "anchor.forest"); gp.levelManager.loadHub(); gp.player.setWorldPosition(31 * gp.tileSize, 23 * gp.tileSize); anchorInteract(true); }

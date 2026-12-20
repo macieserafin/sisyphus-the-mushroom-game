@@ -4,24 +4,12 @@ package level;
 import main.GamePanel;
 import entity.enemy.*;
 import object.ForestObject;
-import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.awt.*;
 
 public final class ForestScenes {
     private ForestScenes(){}
     public static void enemies(GamePanel gp){
-        try(var in=ForestScenes.class.getResourceAsStream("/maps/forest1_spawns.tsv")){
-            if(in==null)throw new IllegalStateException("Missing forest population");
-            for(String line:new String(in.readAllBytes(),StandardCharsets.UTF_8).split("\\R")){
-                if(line.isBlank()||line.startsWith("#"))continue;String[] v=line.split("\\s+");
-                Enemy enemy=switch(v[0]){case "S"->new Enemy_Slime(gp);case "Z"->new Enemy_SpikySlime(gp);case "R"->new Enemy_Reflector(gp);case "K"->new Enemy_Skeleton(gp);default->throw new IllegalStateException("Invalid enemy type");};
-                gp.entities.addEnemy(enemy,Integer.parseInt(v[1]),Integer.parseInt(v[2]));enemy.persistenceId=v[3];
-                String[] old=v[3].split(":");enemy.relocatedSnapshot=old.length==3&&(!old[1].equals(v[1])||!old[2].equals(v[2]));
-                enemy.newInWorldVersion=Boolean.parseBoolean(v[4]);
-                enemy.territoryRadius=gp.tileSize*(enemy.persistenceId.startsWith("forest1.dojo.")?6:10);
-            }
-        }catch(IOException e){throw new IllegalStateException(e);}
+        EnemyPopulation.apply(gp, EnemyPopulation.load(Campaign.FOREST));
     }
     public static void objects(GamePanel gp){
         gp.entities.addObject(new object.ChapterObject(object.ChapterObject.Kind.VILLAGE_PATH),
@@ -39,13 +27,9 @@ public final class ForestScenes {
         String prefix="world."+Campaign.FOREST+"#";
         if(!Boolean.parseBoolean(data.getProperty(prefix+"captured","false")))return 0;
         int total=0;
-        try(var in=ForestScenes.class.getResourceAsStream("/maps/forest1_spawns.tsv")){
-            if(in==null)throw new IllegalStateException("Missing forest population");
-            for(String line:new String(in.readAllBytes(),StandardCharsets.UTF_8).split("\\R")){
-                if(line.isBlank()||line.startsWith("#"))continue;String[] v=line.split("\\s+");
-                if(!v[0].equals("K")&&!Boolean.parseBoolean(v[4])&&!data.containsKey(prefix+"enemy."+v[3]))total++;
-            }
-        }catch(IOException e){throw new IllegalStateException(e);}return total;
+        for(var spawn:EnemyPopulation.legacyForestPopulation())
+            if(spawn.type().isSlime()&&!spawn.newInVersionTwo()&&!data.containsKey(prefix+"enemy."+spawn.id()))total++;
+        return total;
     }
     public static void tick(GamePanel gp){
         if(gp.narrative.enabled())return;
@@ -54,6 +38,11 @@ public final class ForestScenes {
         if(gp.narrative.legacyAnchorReady(inside))gp.campaign.bindAnchor();
     }
     public static void drawTargets(Graphics2D g,GamePanel gp){
+        Point sight=gp.narrative.sighted();
+        if(sight!=null){
+            int bob=gp.visuals.reduceMotion()?0:(int)Math.round(3*Math.sin(System.nanoTime()/1.6e8));
+            ui.UiSkin.PixelFont.drawOutlined(g,"!",sight.x-gp.player.worldX+gp.player.screenX-4,sight.y-gp.player.worldY+gp.player.screenY-78+bob,4,ui.UiSkin.GOLD,new Color(0x2A160C));
+        }
         for(Enemy e:gp.entities.enemies())if(e.alive&&gp.forest.dojoTarget(e.persistenceId))ui.UiSkin.PixelFont.draw(g,"!",e.worldX-gp.player.worldX+gp.player.screenX+18,e.worldY-gp.player.worldY+gp.player.screenY-16,2,ui.UiSkin.GOLD);
     }
     public static void safePosition(GamePanel gp){

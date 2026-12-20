@@ -146,6 +146,11 @@ public class Progression {
         return !hasSkill(skill) && (skill.requires == null || hasSkill(skill.requires));
     }
 
+    public void debugAdjustSkillPoints(int amount) {
+        skillPoints = Math.max(0, skillPoints + amount);
+        save();
+    }
+
     // Developer/demo grants bypass point costs. Gameplay uses purchaseSkill().
     public void learn(Skill skill) {
         skills.add(skill);

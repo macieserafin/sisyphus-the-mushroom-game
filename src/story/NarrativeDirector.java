@@ -33,6 +33,20 @@ public final class NarrativeDirector {
     private final Set<String> disarmed=new HashSet<>();
     private final Map<String,java.util.function.BooleanSupplier> derived=new LinkedHashMap<>();
     public void registerFact(String id,java.util.function.BooleanSupplier value){derived.put(id,value);}
+    private record Sight(java.util.function.Supplier<java.awt.Point> target,Runnable approach) {}
+    private static final int SIGHT_PAUSE=240, BLOCKED_TICKS=45;
+    private final Map<String,Sight> sights=new HashMap<>();
+    private final Set<String> approached=new HashSet<>();
+    private java.awt.Point sighted;
+    private int sightPause,blockedTicks;
+    private String blockedQuest="";
+    public void registerSight(String id,java.util.function.Supplier<java.awt.Point> target,Runnable approach){sights.put(id,new Sight(target,approach));}
+    public java.awt.Point sighted(){return running.startsWith("sight.")?sighted:null;}
+    public String blockedQuest(){return blockedTicks>0&&gp.campaign.inCombat()?blockedQuest:"";}
+    public void blockedByCombat(String quest) {
+        if(blockedQuest().isEmpty())gp.audioDirector.dialogueEffect(audio.Sound.NOTICE);
+        blockedQuest=quest;blockedTicks=BLOCKED_TICKS;
+    }
     private Runnable completion;
     public boolean dialogue(String id, dialogue.DialogueSpeaker speaker, java.util.List<String> lines, Runnable effect) {
         if(busy()||gp.storySequenceManager.isActive())return false;
@@ -56,7 +70,10 @@ public final class NarrativeDirector {
     }
     public String get(String key) {
         String text=data.getProperty(key, "");
-        if(text.contains("{") && gp.controls!=null)for(var action:settings.ControlSettings.Action.values())text=text.replace("{"+action.name()+"}",gp.controls.keyName(action));
+        if(text.contains("{") && gp.controls!=null) {
+            for(var action:settings.ControlSettings.Action.values())text=text.replace("{"+action.name()+"}",gp.controls.keyName(action));
+            text=text.replace("{SWITCH}",gp.controls.switchKeys()).replace("{AIM}",gp.controls.aimKeys());
+        }
         return text;
     }
     public String[] list(String key) { return Arrays.stream(get(key).split(",")).map(String::trim).filter(s->!s.isEmpty()).toArray(String[]::new); }
@@ -131,6 +148,8 @@ public final class NarrativeDirector {
     private void flag(String id, boolean value) { if(value)state.set(id); }
     public void tick() {
         if (gp.forest.isPreview() && gp.gameState == GameState.MOD_MENU) return;
+        if(blockedTicks>0)blockedTicks--;
+        if(sightPause>0)sightPause--;
         if (busy()) stage.tick(); else rearm();
         if (moving) {
             int dx=moveX-actor.worldX, dy=moveY-actor.worldY;
@@ -148,6 +167,7 @@ public final class NarrativeDirector {
             if (!gp.storySequenceManager.isActive()) finish();
             return;
         }
+        if(gp.skillLesson.active())return;
         if(!enabled() || gp.gameState!=GameState.PLAYING || gp.isBlinkTransition() || gp.storySequenceManager.isActive()
                 || gp.dialogueManager.hasActiveLine() || gp.campaign.rebirthing() || gp.campaign.victoryInProgress() || !gp.player.alive) return;
         refresh();
@@ -159,12 +179,55 @@ public final class NarrativeDirector {
         }
         currentAreas.clear();
         try {
-            if (startAreaScene()) return;
+            if (startApproached() || startAreaScene() || startSight()) return;
         } finally {
             occupied.clear();
             occupied.addAll(currentAreas);
         }
         showPendingPopup();
+    }
+    private boolean sightActive(String id,String condition) {
+        return sights.containsKey(id)&&get("sight."+id+".map").equals(gp.tileM.currentMapPath())&&matches(get("sight."+id+"."+condition));
+    }
+    private boolean startApproached() {
+        for(String id:list("sights")) {
+            String p="sight."+id+".";
+            var sight=sights.get(id);
+            var target=sight!=null&&sight.approach!=null&&sightActive(id,"when")?sight.target.get():null;
+            if(target==null||target.distance(gp.player.worldX+gp.tileSize/2.0,gp.player.worldY+gp.tileSize/2.0)>Double.parseDouble(get(p+"near"))*gp.tileSize) {
+                approached.remove(id);continue;
+            }
+            if(approached.contains(id)||gp.player.mining()||gp.player.isScriptedHold()||!canEnter(p))continue;
+            approached.add(id);sight.approach.run();
+            return true;
+        }
+        return false;
+    }
+    private boolean startSight() {
+        if(sightPause>0||gp.player.mining()||gp.player.isScriptedHold()||gp.player.isRolling()||gp.player.isDashing())return false;
+        for(String id:list("sights")) {
+            if(state.has("scene.sight."+id)||!sightActive(id,"when"))continue;
+            var target=sights.get(id).target.get();
+            if(target==null||!noticed("sight."+id+".",target))continue;
+            sighted=target;sightPause=SIGHT_PAUSE;
+            return play("sight."+id);
+        }
+        return false;
+    }
+    private boolean noticed(String key,java.awt.Point target) {
+        String[] area=list(key+"area");
+        if(area.length==4)return new Rectangle(Integer.parseInt(area[0])*gp.tileSize,Integer.parseInt(area[1])*gp.tileSize,
+                Integer.parseInt(area[2])*gp.tileSize,Integer.parseInt(area[3])*gp.tileSize)
+                .intersects(gp.player.worldX,gp.player.worldY,gp.tileSize,gp.tileSize);
+        gp.player.updateCamera();
+        var view=gp.sceneCamera.viewport();
+        view.grow(-gp.tileSize,-gp.tileSize);
+        return view.contains(target);
+    }
+    public void debugSight(String id) {
+        state.remove("scene.sight."+id);
+        sighted=sights.get(id).target.get();
+        if(sighted!=null)play("sight."+id);
     }
     private boolean startAreaScene() {
         for(String id:list("triggers")) {
@@ -182,13 +245,15 @@ public final class NarrativeDirector {
             return false;
         }
         if (!gp.campaign.inCombat()) return true;
-        if (occupied.add("legacyAnchor")) gp.ui.showMessage(get("ui.quest.combat"));
+        occupied.add("legacyAnchor");
+        blockedByCombat(get("trigger.stone.label"));
         return false;
     }
     private boolean canEnter(String key) {
         currentAreas.add(key);
         if (!gp.campaign.inCombat()) return true;
-        if (!occupied.contains(key)) gp.ui.showMessage(get("ui.quest.combat"));
+        String label=get(key+"label");
+        blockedByCombat(label.isBlank()?get("ui.quest.nearby"):label);
         return false;
     }
     private void showPendingPopup() {
@@ -539,9 +604,10 @@ public final class NarrativeDirector {
     public void save(Properties p) { state.save(p); }
     public java.util.List<String> knownAnchors() { return Arrays.stream(list("anchors")).filter(id->state.has("anchor."+id)).toList(); }
     public void load(Properties p) {
+        if(gp.skillLesson!=null)gp.skillLesson.reset();
         completion=null;running="";pendingInterior="";pendingTalk="";clockFrame=0;moving=false;disarmed.clear();
         gp.sceneCamera.reset();gp.narrativeView.reset();
-        occupied.clear();
+        occupied.clear();approached.clear();sightPause=0;blockedTicks=0;
         state.load(p);
         boolean legacy=!p.containsKey("narrative.version"), sage=Boolean.parseBoolean(p.getProperty("campaign.sage","false"));
         if(legacy && (sage || Boolean.parseBoolean(p.getProperty("story.bytCompleted","false")))) {

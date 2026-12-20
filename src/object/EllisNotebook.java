@@ -17,7 +17,7 @@ public final class EllisNotebook extends SuperObject {
     @Override public boolean isInteractable(){return true;}
     @Override public boolean onPlayerInteract(GamePanel gp,Player player) {
         if(gp.narrative.enabled()) {
-            if(gp.campaign.inCombat()){gp.ui.showMessage(ChapterText.get("forest.combat"));return true;}
+            if(gp.campaign.inCombat()){gp.narrative.blockedByCombat(name);return true;}
             gp.narrative.play("satchel");
             return true;
         }

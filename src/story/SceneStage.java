@@ -48,6 +48,10 @@ public final class SceneStage {
     }
 
     public Point point(String name) {
+        if (name.equals("sight")) {
+            Point at = director.sighted();
+            return at == null ? new Point(gp.player.worldX, gp.player.worldY) : new Point(at.x - gp.tileSize / 2, at.y - gp.tileSize / 2);
+        }
         String value = director.get("scene." + scene + ".point." + name);
         if (value.isBlank()) value = director.get("point." + name);
         if (value.isBlank()) {
@@ -63,7 +67,7 @@ public final class SceneStage {
 
     boolean pointDefined(String name) {
         return !director.get("scene." + scene + ".point." + name).isBlank() || !director.get("point." + name).isBlank()
-                || name.equals("player") || spawnDefined(name) || Arrays.asList(director.list("npcs")).contains(name);
+                || name.equals("player") || name.equals("sight") || spawnDefined(name) || Arrays.asList(director.list("npcs")).contains(name);
     }
 
     private boolean spawnDefined(String actor) { return !director.get("scene." + scene + ".spawn." + actor).isBlank(); }

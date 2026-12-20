@@ -16,6 +16,7 @@ public final class MapMemory {
         for (Enemy e : gp.entities.enemies()) if (!e.persistenceId.isEmpty() && e.alive) {
             String key = "enemy." + e.persistenceId;
             p.setProperty(key, e.health + "," + e.worldX + "," + e.worldY);
+            p.setProperty("spawn." + e.persistenceId, e.spawnWorldX + "," + e.spawnWorldY);
             p.setProperty("maximum."+e.persistenceId,Integer.toString(e.maxHealth));
         }
         int dynamic = 0;
@@ -48,7 +49,14 @@ public final class MapMemory {
             String[] fields = saved.split(",");
             try {
                 int x=Integer.parseInt(fields[1]),y=Integer.parseInt(fields[2]);
-                if(Values.integer(p,"version",1)<2&&e.relocatedSnapshot){x=e.worldX;y=e.worldY;}
+                String previousSpawn=p.getProperty("spawn."+e.persistenceId);
+                if(previousSpawn==null&&Campaign.FOREST.equals(gp.tileM.currentMapPath())){
+                    var legacy=EnemyPopulation.legacyForestSpawn(e.persistenceId);
+                    if(legacy!=null)previousSpawn=(legacy.col()*gp.tileSize)+","+(legacy.row()*gp.tileSize);
+                }
+                if(Values.integer(p,"version",1)<2&&e.relocatedSnapshot || previousSpawn!=null&&!previousSpawn.equals(e.spawnWorldX+","+e.spawnWorldY)){
+                    x=e.spawnWorldX;y=e.spawnWorldY;
+                }
                 e.restoreSnapshot(returned||Values.bool(p,"regenerate")?e.maxHealth:Integer.parseInt(fields[0]),x,y);
                 if(gp.cChecker.checkTileAt(e,e.worldX,e.worldY))e.restoreSnapshot(e.health,e.spawnWorldX,e.spawnWorldY);
             }

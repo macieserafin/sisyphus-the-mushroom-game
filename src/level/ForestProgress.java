@@ -8,6 +8,8 @@ import java.util.*;
 
 public final class ForestProgress {
     public static final int WITCH_KILL_TARGET=30;
+    public static final int DOJO_KILL_TARGET=6;
+    public static boolean isDojoEnemy(String id){return id.startsWith("forest1.dojo.");}
     private final GamePanel gp;
     private final Set<String> mined=new HashSet<>(),dojoDead=new HashSet<>();
     private boolean smithAsked,smithDone,witchAsked,witchDone,dojoAsked,dojoDone;
@@ -41,10 +43,12 @@ public final class ForestProgress {
     public boolean reported(){return reported;}
     public boolean supplies(){return supplies;}
     public boolean mined(String id){return mined.contains(id);}
+    public boolean anyMined(){return !mined.isEmpty();}
+    public boolean hasPickaxe(){return smithAsked;}
     public int iron(){return iron;}
     public int slimeKills(){return slimeKills;}
     public int dojoCount(){return dojoDead.size();}
-    public boolean dojoTarget(String id){return dojoAsked&&!dojoDone&&!dojoDead.contains(id)&&id.startsWith("forest1.dojo.");}
+    public boolean dojoTarget(String id){return dojoAsked&&!dojoDone&&!dojoDead.contains(id)&&isDojoEnemy(id);}
     public boolean trainingOpen(){return dojoDone||java.util.Arrays.stream(progression.Skill.values()).anyMatch(gp.progression::hasSkill);}
     public boolean isPreview(){return preview!=null;}
     public Properties previewOrigin(){return preview;}
@@ -55,12 +59,12 @@ public final class ForestProgress {
     public int marker(String service){
         boolean asked=switch(service){case "smith"->smithAsked;case "witch"->witchAsked;default->dojoAsked;};
         boolean done=switch(service){case "smith"->smithDone;case "witch"->witchDone;default->dojoDone;};
-        boolean ready=switch(service){case "smith"->iron>=4;case "witch"->slimeKills>=WITCH_KILL_TARGET;default->dojoDead.size()>=6;};
+        boolean ready=switch(service){case "smith"->iron>=4;case "witch"->slimeKills>=WITCH_KILL_TARGET;default->dojoDead.size()>=DOJO_KILL_TARGET;};
         return done?0:!asked?1:ready?3:2;
     }
     public boolean residueActive(){return witchAsked&&!witchDone&&slimeKills>0;}
     public void studyWithoutSave(){documents=true;syncQuests();}
-    public boolean materialsReady(String service){return switch(service){case "smith"->iron>=4;case "witch"->slimeKills>=WITCH_KILL_TARGET;default->dojoDead.size()>=6;};}
+    public boolean materialsReady(String service){return switch(service){case "smith"->iron>=4;case "witch"->slimeKills>=WITCH_KILL_TARGET;default->dojoDead.size()>=DOJO_KILL_TARGET;};}
     public void acceptWithoutSave(String service){switch(service){case "smith"->smithAsked=true;case "witch"->witchAsked=true;default->dojoAsked=true;}syncQuests();}
     public void turnInWithoutSave(String service){
         if(marker(service)!=3)throw new IllegalStateException("Service "+service+" is not ready");
@@ -138,7 +142,7 @@ public final class ForestProgress {
     public void bossSample(){sample=true;syncQuests();}
     public void enemyKilled(Enemy enemy){
         if(!gp.campaign.started()||!gp.campaign.inForest()||enemy.persistenceId.isEmpty())return;
-        if(enemy.persistenceId.startsWith("forest1.dojo.")&&dojoDead.add(enemy.persistenceId)&&gp.narrative.enabled()&&dojoAsked&&!dojoDone&&dojoDead.size()==6)
+        if(isDojoEnemy(enemy.persistenceId)&&dojoDead.add(enemy.persistenceId)&&gp.narrative.enabled()&&dojoAsked&&!dojoDone&&dojoDead.size()==DOJO_KILL_TARGET)
             gp.ui.showMessage(ChapterText.get("forest.dojo.cleared"));
         if(enemy instanceof entity.enemy.Enemy_Slime){
             slimeKills++;
@@ -165,7 +169,7 @@ public final class ForestProgress {
             case "witchAlmost"->debugWitch(WITCH_KILL_TARGET-1);
             case "witchReady"->debugWitch(WITCH_KILL_TARGET);
             case "dojo"->{dojoAsked=true;dojoDead.clear();dojoDone=false;}
-            case "dojoDone"->{dojoAsked=true;for(int i=1;i<=6;i++)dojoDead.add("forest1.dojo."+i);dojoDone=true;}
+            case "dojoDone"->{dojoAsked=true;for(int i=1;i<=DOJO_KILL_TARGET;i++)dojoDead.add("forest1.dojo."+i);dojoDone=true;}
             case "sample"->sample=true;
             case "documentsOff"->documents=false;
             case "unreported"->{reported=false;sample=true;}
@@ -185,7 +189,7 @@ public final class ForestProgress {
     public String journalStatus(String id){return switch(id){
         case "forest_smith"->ChapterText.get("forest.iron.label")+": "+iron+" / 4";
         case "forest_witch"->ChapterText.get("forest.slime.label")+": "+Math.min(slimeKills,WITCH_KILL_TARGET)+" / "+WITCH_KILL_TARGET;
-        case "forest_dojo"->ChapterText.get("forest.dojo.label")+": "+dojoDead.size()+" / 6";
+        case "forest_dojo"->ChapterText.get("forest.dojo.label")+": "+dojoDead.size()+" / "+DOJO_KILL_TARGET;
         case "core_research"->ChapterText.get(reported?"forest.report.label":sample?"forest.sample.label":"forest.hypothesis.label");
         default->"";};}
     public void save(Properties p){

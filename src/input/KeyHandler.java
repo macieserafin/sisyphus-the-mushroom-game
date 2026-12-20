@@ -91,6 +91,10 @@ public class KeyHandler implements KeyListener {
         if (gp.gameState == GameState.MAP) { gp.worldMap.key(code); return; }
         if (gp.gameState == GameState.CHOICE) { gp.choiceMenu.handle(code); return; }
         if(code==KeyEvent.VK_ESCAPE && gp.narrative.busy()){gp.narrative.requestSkip();return;}
+        if (code == KeyEvent.VK_TAB && gp.gameState == GameState.PLAYING && gp.skillLesson.active()) {
+            gp.skillLesson.requestSkip();
+            return;
+        }
         if (code == KeyEvent.VK_TAB && gp.gameState != GameState.MOD_MENU) {
             gp.requestPrologueSkip();
             return;

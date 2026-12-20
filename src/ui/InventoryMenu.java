@@ -37,6 +37,7 @@ public final class InventoryMenu {
             if(gp.relics.active(item))gear[item.special?special++:regular++]=slot;
             else pack[next++]=slot;
         }
+        if(gp.forest.hasPickaxe())pack[next++]=new Slot("PICKAXE",1,null);
         if(gp.forest.iron()>0)pack[next++]=new Slot("IRON",gp.forest.iron(),null);
         if(gp.narrative.hasTorch())pack[next++]=new Slot("TORCH",1,null);
         if(gp.player.hasKey>0)pack[next]=new Slot("KEY",gp.player.hasKey,null);

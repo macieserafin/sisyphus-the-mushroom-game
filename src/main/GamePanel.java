@@ -175,6 +175,7 @@ public class GamePanel extends JPanel implements Runnable {
     public final ui.DeveloperNote developerNote = new ui.DeveloperNote(this);
     public final story.NarrativeDirector narrative = new story.NarrativeDirector(this);
     public final level.ChapterOne chapterOne = new level.ChapterOne(this);
+    public final story.SkillLesson skillLesson = new story.SkillLesson(this);
     public final ui.WorldMapMenu worldMap = new ui.WorldMapMenu(this);
 
     public final AudioDirector audioDirector = new AudioDirector(this);
@@ -383,7 +384,7 @@ public class GamePanel extends JPanel implements Runnable {
         }
         questLog.sync(this);
         questNotices.addAll(questLog.drainNotices());
-        if (!ui.messageOn && !questNotices.isEmpty() && gameState == GameState.PLAYING) {
+        if (!ui.messageOn && !questNotices.isEmpty() && gameState == GameState.PLAYING && !skillLesson.active()) {
             String notice = questNotices.poll();
             ui.showMessage(notice);
             if (notice.startsWith("Quest complete")) {
@@ -415,6 +416,7 @@ public class GamePanel extends JPanel implements Runnable {
         dialogueManager.update();
         storySequenceManager.update();
         sceneCamera.tick();
+        skillLesson.tick();
         narrative.tick();
         chapterOne.tick();
         if (narrativeView.modal()) return;
@@ -709,6 +711,7 @@ public class GamePanel extends JPanel implements Runnable {
     public void returnToTitle() {
         if(campaign.started()&&saves.isActive()&&!forest.isPreview()&&!saves.saveProgress())return;
         saves.deactivate();
+        skillLesson.reset();
         storySequenceManager.cancel();
         dialogueManager.clear();
         se.stopAllEffects();
@@ -892,6 +895,7 @@ public class GamePanel extends JPanel implements Runnable {
         prologueSkipRequested = false;
         bossRetryAvailable = false;
         hitStopFrames = 0;
+        skillLesson.reset();
         keyH.clearGameplayInput();
         ui.clearBlink();
         ui.messageOn = false;

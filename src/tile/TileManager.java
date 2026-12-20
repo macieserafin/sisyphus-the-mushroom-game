@@ -89,6 +89,7 @@ public class TileManager {
             worldRows = rows;
             currentMapPath = filePath;
             level.PlacedEntities.apply(gp, level.PlacedEntities.load(filePath));
+            level.EnemyPopulation.apply(gp, level.EnemyPopulation.load(filePath));
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException("Could not load map '" + filePath + "': " + e.getMessage(), e);
         }

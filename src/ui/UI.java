@@ -103,6 +103,7 @@ public class UI {
         uiTick++;
         drawBossHealthBar();
         drawTutorialObjective();
+        drawBlockedQuest();
 
         if (messageOn && !gp.narrative.busy() && !gp.dialogueManager.hasActiveLine() && !gp.narrativeView.documentVisible()) {
             drawMessageToast();
@@ -385,12 +386,13 @@ public class UI {
         if (gp.gameState != GameState.PLAYING || gp.storySequenceManager.isActive()) {
             return;
         }
-        String title = gp.prologueTutorialManager.objective();
+        boolean lesson = gp.skillLesson.active();
+        String title = lesson ? gp.skillLesson.objective() : gp.prologueTutorialManager.objective();
         if (title == null) {
             return;
         }
-        String hint = gp.prologueTutorialManager.objectiveHint();
-        boolean done = gp.prologueTutorialManager.objectiveDone();
+        String hint = lesson ? gp.skillLesson.objectiveHint() : gp.prologueTutorialManager.objectiveHint();
+        boolean done = lesson ? gp.skillLesson.objectiveDone() : gp.prologueTutorialManager.objectiveDone();
         Object oldAa = g2.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         Font titleFont = UiFonts.of(Font.BOLD, 16);
@@ -444,6 +446,39 @@ public class UI {
         return lines;
     }
 
+    private void drawBlockedQuest() {
+        String quest = gp.narrative.blockedQuest();
+        if (quest.isEmpty() || gp.gameState != GameState.PLAYING) return;
+        int seconds = gp.campaign.combatCooldownSeconds();
+        String title = gp.narrative.get(seconds == 0 ? "ui.quest.fight" : "ui.quest.fight.ending");
+        String text = seconds == 0 ? gp.narrative.get("ui.quest.fight.enemies")
+                : String.format(gp.narrative.get("ui.quest.fight.clear"), seconds);
+        Object oldAa = g2.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        Font titleFont = UiFonts.of(Font.BOLD, 20), textFont = UiFonts.of(Font.PLAIN, 14), questFont = UiFonts.of(Font.BOLD, 14);
+        int width = 300, center = blockedQuestCenter(), x = center - width / 2, y = 56;
+        UiSkin.frame(g2, x, y, width, 92);
+        UiSkin.icon(g2, UiSkin.Icon.SWORD, x + 30, y + 30, 2, true);
+        UiSkin.icon(g2, UiSkin.Icon.SWORD, x + width - 30, y + 30, 2, true);
+        centered(title, titleFont, seconds == 0 ? UiSkin.TEXT_RED : UiSkin.GOLD, center, y + 36);
+        centered(text, textFont, UiSkin.TEXT, center, y + 57);
+        centered(quest, questFont, UiSkin.GOLD, center, y + 76);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, oldAa);
+    }
+
+    private int blockedQuestCenter() {
+        return gp.screenWidth / 2 + 41;
+    }
+
+    private void centered(String text, Font font, Color color, int center, int y) {
+        g2.setFont(font);
+        int x = center - g2.getFontMetrics().stringWidth(text) / 2;
+        g2.setColor(new Color(0, 0, 0, 170));
+        g2.drawString(text, x + 1, y + 1);
+        g2.setColor(color);
+        g2.drawString(text, x, y);
+    }
+
     private void drawMessageToast() {
         Font oldFont = g2.getFont();
         Object oldAa = g2.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
@@ -451,10 +486,11 @@ public class UI {
         g2.setFont(toastFont);
         FontMetrics fm = g2.getFontMetrics();
         int width = fm.stringWidth(message) + 30;
-        int x = gp.screenWidth / 2 - width / 2;
-        int y = 92;
+        int center = gp.narrative.blockedQuest().isEmpty() ? gp.screenWidth / 2 : blockedQuestCenter();
+        int x = center - width / 2;
+        int y = gp.skillLesson.active() ? 208 : gp.narrative.blockedQuest().isEmpty() ? 92 : 154;
         UiSkin.plaque(g2, x, y, width, 24, null, UiSkin.RED);
-        int tx = gp.screenWidth / 2 - fm.stringWidth(message) / 2;
+        int tx = center - fm.stringWidth(message) / 2;
         int ty = y + 12 + (fm.getAscent() - fm.getDescent()) / 2;
         g2.setColor(new Color(0, 0, 0, 150));
         g2.drawString(message, tx + 1, ty + 1);

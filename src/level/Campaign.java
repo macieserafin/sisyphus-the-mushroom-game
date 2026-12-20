@@ -84,8 +84,12 @@ public final class Campaign {
     public boolean inForest() { return FOREST.equals(gp.tileM.currentMapPath()); }
     public boolean inArena() { return ARENA.equals(gp.tileM.currentMapPath()); }
     public boolean inCombat() {
-        if (!gp.player.alive) return false;
+        if (!gp.player.alive || gp.skillLesson.active()) return false;
         return combatTicks > 0 || gp.entities.enemies().stream().anyMatch(e -> e.alive && e.isEngaged());
+    }
+    public int combatCooldownSeconds() {
+        boolean fighting = gp.enemyShots.count() > 0 || gp.entities.enemies().stream().anyMatch(e -> e.alive && e.isEngaged());
+        return fighting ? 0 : (combatTicks + 59) / 60;
     }
     public void engage() { combatTicks = 300; }
     public void clearCombat() { combatTicks = 0; }

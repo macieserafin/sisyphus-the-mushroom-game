@@ -28,9 +28,10 @@ public final class ForestObject extends SuperObject {
         double xx=Math.max(worldX,Math.min(worldX+solidArea.width,x)),yy=Math.max(worldY,Math.min(worldY+solidArea.height,y));return Math.hypot(xx-x,yy-y);
     }
     @Override public void update(GamePanel gp){if(kind==Kind.RIDGE)collision=!gp.forest.shortcut();}
+    public boolean ore(){return kind==Kind.ORE;}
     public String interactionLabel(GamePanel gp){return "ENTER: "+name;}
     @Override public boolean onPlayerInteract(GamePanel gp,Player player){
-        if(gp.campaign.inCombat()){gp.ui.showMessage(ChapterText.get("forest.combat"));return true;}
+        if(gp.campaign.inCombat()){gp.narrative.blockedByCombat(name);return true;}
         switch(kind){case ORE->gp.forest.mine(id,worldX+solidArea.width/2,worldY+solidArea.height/2);case DOCUMENTS->gp.forest.readDocuments();case SUPPLIES->gp.forest.takeSupplies();case RIDGE->{gp.forest.openShortcut();collision=!gp.forest.shortcut();}}
         return true;
     }
