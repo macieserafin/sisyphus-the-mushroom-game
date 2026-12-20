@@ -231,7 +231,7 @@ public final class NarrativeDirector {
                 String doc=a[1];
                 if(get("document."+doc+".text").isBlank())throw new IllegalStateException("Unknown document "+doc+" in scene "+id);
                 return ()->{
-                    gp.narrativeView.read(get("document."+doc+".image"),get("document."+doc+".title"),get("document."+doc+".text"),null);
+                    gp.narrativeView.readThrough(get("document."+doc+".image"),get("document."+doc+".title"),get("document."+doc+".text"),()->gp.narrativeView.document(""));
                     gp.narrativeView.illustration(!get("document."+doc+".layout").equals("letter"));
                 };
             }

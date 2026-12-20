@@ -107,7 +107,10 @@ public final class ChapterObject extends SuperObject {
     @Override public void addLights(world.render.Lighting lighting) {
         if (kind==Kind.ANCHOR && !revealed && !dormant) lighting.add(worldX+24,worldY+24,90,new Color(0x91C6AD),0.65f,0.04f);
         if (kind==Kind.ANCHOR && revealed) lighting.add(worldX+24,worldY+24,110,new Color(0x91C6AD),0.8f,0.05f);
-        if (kind==Kind.REMAINS) lighting.add(worldX+24,worldY,160,new Color(0xDEAE4C),1.0f,0.06f);
+        if (kind==Kind.REMAINS) {
+            lighting.add(worldX+24,worldY,160,new Color(0xDEAE4C),1.0f,0.06f);
+            lighting.add(worldX+24,worldY+12,260,new Color(0xF2D58A),0.55f,0.03f);
+        }
         if (kind==Kind.VILLAGE_ANCHOR) lighting.add(worldX+24,worldY-6,110,new Color(0x91C6AD),0.55f,0.04f);
     }
 }

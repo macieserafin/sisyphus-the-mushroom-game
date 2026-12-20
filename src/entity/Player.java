@@ -776,6 +776,10 @@ public class Player extends Entity {
         return 1.0 - dashCooldown / (double) DASH_COOLDOWN_TICKS;
     }
 
+    public boolean swapBonusReady() {
+        return swapBonusTicks > 0 && swapCooldownTicks == 0;
+    }
+
     public double swapReadiness() { return 1.0 - swapCooldownTicks / (double) SWAP_COOLDOWN_TICKS; }
     public double swapCooldownSeconds() { return swapCooldownTicks / 60.0; }
     public void debugResetSwapCooldown() { swapCooldownTicks=0; swapBonusTicks=0; pendingMode=null; }

@@ -102,6 +102,7 @@ public class UI {
 
         uiTick++;
         drawBossHealthBar();
+        drawTutorialObjective();
 
         if (messageOn && !gp.narrative.busy() && !gp.dialogueManager.hasActiveLine() && !gp.narrativeView.documentVisible()) {
             drawMessageToast();
@@ -377,6 +378,69 @@ public class UI {
         int y = gp.screenHeight - DIALOGUE_HEIGHT - DIALOGUE_BOTTOM_MARGIN;
 
         drawDialogueWindow(x, y, DIALOGUE_WIDTH, DIALOGUE_HEIGHT, line);
+    }
+
+    private void drawTutorialObjective() {
+        if (gp.gameState != GameState.PLAYING || gp.storySequenceManager.isActive()) {
+            return;
+        }
+        String title = gp.prologueTutorialManager.objective();
+        if (title == null) {
+            return;
+        }
+        String hint = gp.prologueTutorialManager.objectiveHint();
+        boolean done = gp.prologueTutorialManager.objectiveDone();
+        Object oldAa = g2.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        Font titleFont = UiFonts.of(Font.BOLD, 16);
+        Font hintFont = UiFonts.of(Font.PLAIN, 14);
+        int maxWidth = 228;
+        java.util.List<String> titleLines = wrapText(g2.getFontMetrics(titleFont), title, maxWidth);
+        java.util.List<String> hintLines = hint == null ? java.util.List.of() : wrapText(g2.getFontMetrics(hintFont), hint, maxWidth);
+        int width = maxWidth + 40;
+        int height = 22 + titleLines.size() * 21 + (hintLines.isEmpty() ? 0 : 6 + hintLines.size() * 17) + 10;
+        int x = gp.screenWidth / 2 - width / 2;
+        int y = 30;
+        UiSkin.frame(g2, x, y, width, height);
+        UiSkin.header(g2, gp.screenWidth / 2, y - 12, "TRAINING");
+        g2.setFont(titleFont);
+        FontMetrics fm = g2.getFontMetrics();
+        int ty = y + 30;
+        for (String line : titleLines) {
+            int tx = gp.screenWidth / 2 - fm.stringWidth(line) / 2;
+            g2.setColor(new Color(0, 0, 0, 150));
+            g2.drawString(line, tx + 1, ty + 1);
+            g2.setColor(done ? new Color(0x8FD86A) : UiSkin.CREAM);
+            g2.drawString(line, tx, ty);
+            ty += 21;
+        }
+        g2.setFont(hintFont);
+        fm = g2.getFontMetrics();
+        ty += 4;
+        for (String line : hintLines) {
+            g2.setColor(UiSkin.TEXT_DIM);
+            g2.drawString(line, gp.screenWidth / 2 - fm.stringWidth(line) / 2, ty);
+            ty += 17;
+        }
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, oldAa);
+    }
+
+    private static java.util.List<String> wrapText(FontMetrics fm, String text, int maxWidth) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            String candidate = line.isEmpty() ? word : line + " " + word;
+            if (fm.stringWidth(candidate) > maxWidth && !line.isEmpty()) {
+                lines.add(line.toString());
+                line = new StringBuilder(word);
+            } else {
+                line = new StringBuilder(candidate);
+            }
+        }
+        if (!line.isEmpty()) {
+            lines.add(line.toString());
+        }
+        return lines;
     }
 
     private void drawMessageToast() {

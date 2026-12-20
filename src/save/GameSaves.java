@@ -259,6 +259,14 @@ public class GameSaves {
                 data.setProperty("player.x",Integer.toString(point.x()));data.setProperty("player.y",Integer.toString(point.y()));
             }
             if(preview==null&&!writeCheckpoint(data))return false;
+            dirty=false;
+            gp.narrative.cancel();
+            gp.narrative.state.load(data);
+            gp.campaign.rememberWorld(data);
+            if(preview!=null)gp.forest.resumePreview(preview);else lastFull=data;
+            gp.campaign.restoreLocation(data,true);
+            gp.narrative.state.remove("respawn.hourApplied");
+            return true;
         } else data=active>0?store.read(file(active)):lastFull;
         if(data==null||!data.containsKey("campaign.version")) {
             gp.ui.showMessage("No saved world found. Try again or continue from the title screen");return false;

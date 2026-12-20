@@ -12,6 +12,7 @@ public final class ForestProgress {
     private final Set<String> mined=new HashSet<>(),dojoDead=new HashSet<>();
     private boolean smithAsked,smithDone,witchAsked,witchDone,dojoAsked,dojoDone;
     private boolean documents,supplies,shortcut,anchorTalk,sample,reported;
+    private boolean smithNotified,witchNotified;
     private int iron,slimeKills;
     private Properties preview;
     private boolean pendingSave;
@@ -82,7 +83,8 @@ public final class ForestProgress {
             gp.player.startMining(targetX,targetY,()->{
                 if(mined(id))return;
                 if(!change(()->{mined.add(id);iron+=2;}))return;
-                gp.ui.showMessage(ChapterText.get(iron>=4&&!smithDone?"forest.ore.enough":"forest.ore.collected"));
+                boolean enough=iron>=4&&!smithDone&&!smithNotified;if(enough)smithNotified=true;
+                gp.ui.showMessage(ChapterText.get(enough?"forest.ore.enough":"forest.ore.collected"));
                 if(!gp.narrative.state.has("scene.ironFirst"))gp.narrative.play("ironFirst");
             });
             return;
@@ -123,7 +125,10 @@ public final class ForestProgress {
             gp.ui.showMessage(ChapterText.get("forest.dojo.cleared"));
         if(enemy instanceof entity.enemy.Enemy_Slime){
             slimeKills++;
-            if(gp.narrative.enabled()&&witchAsked&&!witchDone)gp.ui.showMessage(ChapterText.get(slimeKills>=WITCH_KILL_TARGET?"forest.slime.enough":"forest.slime.collected"));
+            if(gp.narrative.enabled()&&witchAsked&&!witchDone){
+                if(slimeKills<WITCH_KILL_TARGET)gp.ui.showMessage(ChapterText.get("forest.slime.collected"));
+                else if(!witchNotified){witchNotified=true;gp.ui.showMessage(ChapterText.get("forest.slime.enough"));}
+            }
         }
         pendingSave=true;syncQuests();
     }
@@ -150,9 +155,9 @@ public final class ForestProgress {
             default->throw new IllegalArgumentException(key);
         }syncQuests();
     }
-    public void debugResetServices(){beginPreview();smithAsked=witchAsked=dojoAsked=smithDone=witchDone=dojoDone=false;syncQuests();}
+    public void debugResetServices(){beginPreview();smithAsked=witchAsked=dojoAsked=smithDone=witchDone=dojoDone=smithNotified=witchNotified=false;syncQuests();}
     private void debugWitch(int kills){
-        witchAsked=true;witchDone=false;slimeKills=kills;
+        witchAsked=true;witchDone=false;witchNotified=false;slimeKills=kills;
         gp.narrative.state.remove("service.witch.done");
         gp.narrative.state.remove("scene.witch.turnin");
         gp.questLog.debugRestart("forest_witch");
@@ -167,8 +172,8 @@ public final class ForestProgress {
         case "core_research"->ChapterText.get(reported?"forest.report.label":sample?"forest.sample.label":"forest.hypothesis.label");
         default->"";};}
     public void save(Properties p){
-        boolean[] flags={smithAsked,smithDone,witchAsked,witchDone,dojoAsked,dojoDone,documents,supplies,shortcut,anchorTalk,sample,reported};
-        String[] names={"smithAsked","smithDone","witchAsked","witchDone","dojoAsked","dojoDone","documents","supplies","shortcut","anchorTalk","sample","reported"};
+        boolean[] flags={smithAsked,smithDone,witchAsked,witchDone,dojoAsked,dojoDone,documents,supplies,shortcut,anchorTalk,sample,reported,smithNotified,witchNotified};
+        String[] names={"smithAsked","smithDone","witchAsked","witchDone","dojoAsked","dojoDone","documents","supplies","shortcut","anchorTalk","sample","reported","smithNotified","witchNotified"};
         for(int i=0;i<names.length;i++)p.setProperty("forest."+names[i],""+flags[i]);
         p.setProperty("forest.iron",""+iron);p.setProperty("forest.slimeKills",""+slimeKills);
         p.setProperty("forest.mined",String.join(",",new TreeSet<>(mined)));p.setProperty("forest.dojoDead",String.join(",",new TreeSet<>(dojoDead)));
@@ -180,6 +185,8 @@ public final class ForestProgress {
         iron=Math.max(0,Values.integer(p,"forest.iron",0));
         slimeKills=Math.max(0,Values.integer(p,"forest.slimeKills",
                 p.containsKey("forest.slime")?Values.integer(p,"forest.slime",0)+(witchDone?5:0):ForestScenes.legacyResidue(p)));mined.clear();dojoDead.clear();
+        smithNotified=p.containsKey("forest.smithNotified")?Values.bool(p,"forest.smithNotified"):smithAsked&&iron>=4;
+        witchNotified=p.containsKey("forest.witchNotified")?Values.bool(p,"forest.witchNotified"):witchAsked&&slimeKills>=WITCH_KILL_TARGET;
         for(String id:p.getProperty("forest.mined","").split(","))if(!id.isBlank())mined.add(id);
         for(String id:p.getProperty("forest.dojoDead","").split(","))if(!id.isBlank())dojoDead.add(id);
         // Existing saves that already passed the anchor do not acquire a new historical gate.

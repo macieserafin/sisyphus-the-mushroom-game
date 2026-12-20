@@ -248,6 +248,10 @@ public class LevelManager {
         loadBossArena();
     }
 
+    public boolean arenaCleared() {
+        return bossDefeated || gp.campaign.started() && gp.campaign.bossCleared();
+    }
+
     public void onBossDefeated() {
         if (bossDefeated) {
             return;

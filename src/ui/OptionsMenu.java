@@ -10,8 +10,8 @@ import java.awt.event.KeyEvent;
 
 public class OptionsMenu {
     private static final int DISPLAY = 0, SCALE = 1, SCALING = 2, MUSIC = 3, EFFECTS = 4, MUTE = 5, CONTROLS = 6,
-            KEYS = 7, LIGHTING = 8, DETAIL = 9, MOTION = 10, SHAKE = 11, FLASH = 12, FONT = 13, TEXT_SOUND = 14, RESET = 15, BACK = 16,
-            ITEM_COUNT = 17;
+            KEYS = 7, LIGHTING = 8, DETAIL = 9, MOTION = 10, SHAKE = 11, FLASH = 12, FONT = 13, TEXT_SOUND = 14, DEBUG_MENU = 15, RESET = 16, BACK = 17,
+            ITEM_COUNT = 18;
     private static final int BAR_SEGMENTS = 10;
     private static final int KEY_ROWS = Action.values().length + 2; // the actions, then "Reset keys" and "Back"
 
@@ -135,6 +135,10 @@ public class OptionsMenu {
                 gp.audio.toggleTextSounds();
                 gp.playSoundEffect(Sound.UI_MOVE);
                 break;
+            case DEBUG_MENU:
+                gp.developer.toggleDebugMenu();
+                gp.playSoundEffect(Sound.UI_MOVE);
+                break;
             case RESET:
                 gp.display.setWindowScale(1);
                 gp.display.setMode(DisplayManager.Mode.WINDOWED);
@@ -142,6 +146,7 @@ public class OptionsMenu {
                 gp.controls.resetAll();
                 gp.comfort.reset();
                 gp.visuals.reset();
+                gp.developer.reset();
                 UiFonts.refresh(gp.visuals.pixelFont());
                 if (!gp.lighting.enabled()) {
                     gp.lighting.toggle();
@@ -283,6 +288,10 @@ public class OptionsMenu {
                 case TEXT_SOUND:
                     g2.drawString("Dialogue typing sounds", x + 33, textY);
                     drawValue(g2, "< " + (gp.audio.textSounds() ? "On" : "Off") + " >", right, textY, active);
+                    break;
+                case DEBUG_MENU:
+                    g2.drawString("Debug menu (F1)", x + 33, textY);
+                    drawValue(g2, "< " + (gp.developer.debugMenu() ? "On" : "Off") + " >", right, textY, active);
                     break;
                 case RESET:
                     g2.drawString("Reset options to defaults", x + 33, textY);

@@ -15,6 +15,7 @@ public final class NarrativeView {
     private BufferedImage document;
     private String documentTitle = "", documentText = "";
     private int page, pageCount = 1, readLock;
+    private boolean throughRequired;
     private boolean reading;
     private boolean illustrated=true;
     private Runnable readDone;
@@ -48,8 +49,15 @@ public final class NarrativeView {
     public void illustration(boolean visible) { illustrated=visible;paginate(); }
     public void read(String path, String title, String text, Runnable done) {
         document(path, title, text);
-        reading = true; paginate(); readDone = done; readLock = 15; gp.keyH.clearGameplayInput();
+        reading = true; throughRequired = false; paginate(); readDone = done; readLock = 15; gp.keyH.clearGameplayInput();
     }
+    public void readThrough(String path, String title, String text, Runnable done) {
+        read(path, title, text, done);
+        throughRequired = true;
+    }
+    public int page() { return page; }
+    public int pageCount() { paginate(); return pageCount; }
+    public boolean closable() { return !reading || !throughRequired; }
     public void page(int delta) {
         if (!documentVisible() || readLock > 0) return;
         paginate();
@@ -68,7 +76,7 @@ public final class NarrativeView {
     public void readConfirm(boolean close) {
         if (!reading || readLock > 0) return;
         paginate();
-        if (!close && page < pageCount - 1) { page(1); readLock = 8; return; }
+        if ((!close || throughRequired) && page < pageCount - 1) { page(1); readLock = 8; return; }
         reading = false; readLock = 8;
         Runnable done = readDone; readDone = null;
         if (done != null) done.run();
@@ -82,7 +90,7 @@ public final class NarrativeView {
             } catch (java.io.IOException e) { throw new IllegalStateException(e); }
         });
     }
-    public void reset() { confirmed = null; document = null; documentTitle = ""; documentText = ""; reading = false; readDone = null; page = 0; }
+    public void reset() { throughRequired = false; confirmed = null; document = null; documentTitle = ""; documentText = ""; reading = false; readDone = null; page = 0; }
     public void draw(Graphics2D g) {
         if (documentVisible()) drawDocument(g);
         if (!modal()) return;
@@ -143,7 +151,7 @@ public final class NarrativeView {
             g.setColor(new Color(117,84,46,140));g.drawLine(x+36,y+h-39,x+w-36,y+h-39);
             g.setFont(UiFonts.of(Font.BOLD,11));g.setColor(new Color(74,53,34));
             String hint=(pageCount>1?"PAGE "+(page+1)+" / "+pageCount+"   W/S  TURN   ":"")
-                    +(reading?(page<pageCount-1?"ENTER  NEXT":"ENTER  DONE")+"   ":"")+"ESC  CLOSE";
+                    +(reading?(page<pageCount-1?"ENTER  NEXT":"ENTER  DONE")+"   ":"")+(closable()||page>=pageCount-1?"ESC  CLOSE":"");
             g.drawString(hint,x+36,y+h-19);
         } finally {g.dispose();}
     }

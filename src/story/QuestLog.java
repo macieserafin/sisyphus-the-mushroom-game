@@ -3,6 +3,7 @@ package story;
 import main.GamePanel;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -20,6 +21,7 @@ public class QuestLog {
     private void changed(){if(onChange!=null)onChange.run();}
     private record Stage(String id, String objective, String when) {}
     private Properties definitions;
+    private Properties loaded = new Properties();
     public enum State { HIDDEN, ACTIVE, DONE }
 
     public static final class Quest {
@@ -86,13 +88,14 @@ public class QuestLog {
 
     public void reset() {
         definitions = null;
+        loaded = new Properties();
         quests.clear();
         completed.clear();
         visitedHouses.clear();
         notices.clear();
         main(WAKE_UP, "Legs, Then Lead",
                 "You woke in an impossible forest. Something called BYT is watching, and it wants to see you move.",
-                "Finish BYT's lesson: walk, shoot, take the sword and clear the slimes.", 1, BYT);
+                "Finish BYT's lesson: walk, shoot, take the sword, learn when to switch and clear the slimes.", 1, BYT);
         main(BYT, "The Voice",
                 "BYT has watched long enough. Now it wants a closer look.",
                 "Face BYT.", 1, VILLAGE);
@@ -132,6 +135,7 @@ public class QuestLog {
     }
 
     public void clear() {
+        loaded = new Properties();
         quests.clear();
         completed.clear();
         visitedHouses.clear();
@@ -249,16 +253,9 @@ public class QuestLog {
 
     public void load(Properties in) {
         reset();
+        loaded = in;
         for (Quest quest : quests.values()) {
-            String[] saved = in.getProperty("quest." + quest.id, "").split(",");
-            if (saved.length != 2) {
-                continue;
-            }
-            try {
-                quest.state = State.valueOf(saved[0].trim());
-                quest.progress = Math.max(0, Math.min(quest.target, Integer.parseInt(saved[1].trim())));
-            } catch (IllegalArgumentException e) {
-            }
+            restoreSaved(quest);
         }
         completed.clear();
         for (String id : in.getProperty("quests.completed", "").split(",")) {
@@ -274,6 +271,18 @@ public class QuestLog {
             }
         }
         notices.clear();
+    }
+
+    private void restoreSaved(Quest quest) {
+        String[] saved = loaded.getProperty("quest." + quest.id, "").split(",");
+        if (saved.length != 2) {
+            return;
+        }
+        try {
+            quest.state = State.valueOf(saved[0].trim());
+            quest.progress = Math.max(0, Math.min(quest.target, Integer.parseInt(saved[1].trim())));
+        } catch (IllegalArgumentException e) {
+        }
     }
 
     // Messages about started and finished quests since the last call, oldest first.
@@ -316,6 +325,8 @@ public class QuestLog {
                 stages.add(new Stage(stage.trim(), data.getProperty(key+"objective", ""), data.getProperty(key+"when", "")));
             }
             q.stages = List.copyOf(stages); quests.put(id, q); if (old != null) completed.remove(old);
+            restoreSaved(q);
+            if (q.state == State.DONE && Arrays.asList(loaded.getProperty("quests.completed", "").split(",")).contains(id)) completed.add(q);
         }
     }
     public void syncStages(NarrativeState facts) {

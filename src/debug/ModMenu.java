@@ -31,6 +31,7 @@ import java.util.function.Supplier;
 public class ModMenu {
     private enum Page { MAIN, TELEPORT, COMBAT, EQUIPMENT, PROGRESS, QUESTS, CHAPTER, LOBBY, FOREST, FOREST_TOOLS, RELICS, TOOLS, AUDIO, NARRATIVE, LIFE, REWORK }
     private int forestArea;
+    private int tutorialStep = 1;
     private int narrativeScene;
     private int narrativeFact;
     private int reworkDocument;
@@ -76,7 +77,7 @@ public class ModMenu {
             new Item(()->"Czas [ / ] ±30 min (gra z zapisem): "+on(gp.debugSettings.timeKeys()),()->gp.debugSettings.toggleTimeKeys()),
             item("Początek lasu — przed kotwicą",()->narrativePreview(()->gp.campaign.debugLifeCycle(false))),
             item("Las — związana kotwica",()->narrativePreview(()->gp.campaign.debugLifeCycle(true))),
-            item("Powalenie → blink → odrodzenie",()->narrativePreview(()->{
+            item("Powalenie → blink → odrodzenie w miejscu (stan zostaje)",()->narrativePreview(()->{
                 if(!gp.campaign.started())gp.campaign.debugLifeCycle(false);
                 gp.player.debugDefeat();
             })),
@@ -110,6 +111,7 @@ public class ModMenu {
             item("Ellis — notatnik znaleziony",()->narrativePreview(()->gp.chapterOne.debug("ellisNotebook"))),
             item("Ellis — scena ławki na placu",()->narrativePreview(()->gp.chapterOne.debug("bench"))),
             item("Król — scena wejścia na arenę",()->narrativePreview(()->gp.chapterOne.debug("king"))),
+            item("Arena po pokonaniu Króla — światło i szczątki",()->narrativePreview(()->gp.chapterOne.debug("kingCleared"))),
             item("Raport u Aldousa",()->narrativePreview(()->gp.chapterOne.debug("report"))),
             item("Napisy końca rozdziału",()->narrativePreview(()->gp.chapterOne.debug("titles"))),
             item("Pierwsza porażka — reakcja",()->narrativePreview(()->gp.chapterOne.debug("defeat"))),
@@ -126,6 +128,7 @@ public class ModMenu {
             item("Zalicz cztery wizyty (podgląd)",()->narrativePreview(()->gp.narrative.debug("visits"))),
             new Item(()->"Scena: "+narrativeSceneId(),()->narrativePreview(()->gp.narrative.debug("scene:"+narrativeSceneId())),d->narrativeScene+=d),
             item("Test notatki w scenie — Esc: zamknij",()->narrativePreview(()->gp.narrative.showDocument("friendPage"))),
+            item("Notatka w scenie — dialog czeka na przeczytanie",()->narrativePreview(()->gp.narrative.previewSource("docWait",List.of("!action read friendPage","!await read","[overlay]","aldous: You read all of it. Good.")))),
             item("Pomiń scenę — zatwierdź zakończenie",()->narrativePreview(()->gp.narrative.debug("skip"))),
             item("Przerwij scenę / przywróć kamerę",()->narrativePreview(()->gp.narrative.debug("cancel"))),
             new Item(()->"Minimapa: "+gp.minimapView.label()+" (A/D: zoom)",
@@ -160,6 +163,8 @@ public class ModMenu {
         pages.put(Page.TELEPORT, List.of(
                 item("Przenieś do walki z BYT-em", () -> teleport(GamePanel.DebugDestination.BYT)),
                 item("Przenieś do tutoriala", () -> teleport(GamePanel.DebugDestination.TUTORIAL)),
+                new Item(() -> "Tutorial: skocz do kroku  < " + tutorialStep().ordinal() + ". " + tutorialStep().label + " >",
+                        this::jumpToTutorialStep, this::cycleTutorialStep),
                 item("Przenieś do lobby", () -> teleport(GamePanel.DebugDestination.LOBBY)),
                 item("Przenieś do walki z King Slime", () -> teleport(GamePanel.DebugDestination.SLIME_KING)),
                 item("Wstecz", this::back)));
@@ -248,6 +253,9 @@ public class ModMenu {
         pages.put(Page.TOOLS, List.of(
                 item("World Editor — mapa i rozmieszczanie obiektów", () -> worldEditor.run()),
                 item("Story Editor — sceny i podgląd historii", () -> storyEditor.run()),
+                item("Ekran startowy — padaczka i AI (podgląd)", () -> { close(); gp.startupScreen.begin(); }),
+                item("Notatka dewelopera — okienko po menu (podgląd)", () -> { close(); gp.developerNote.show(); }),
+                item("Plansza PROLOGUE (podgląd)", () -> { close(); gp.titleCard.show(gp.narrative.get("title.prologue.text"), true, false); }),
                 item("Dodaj slime obok gracza", this::spawnSlime),
                 new Item(() -> "Serduszka ze slime w runie: "
                         + (gp.debugSettings.areSlimeHeartsGuaranteed() ? "100% (test)" : "20%"),
@@ -407,6 +415,23 @@ public class ModMenu {
     private void narrativePreview(Runnable action) {
         gp.forest.beginPreview();returnState=GameState.PLAYING;close();action.run();
     }
+    private story.PrologueTutorialManager.Step tutorialStep() {
+        return story.PrologueTutorialManager.Step.values()[tutorialStep];
+    }
+
+    private void cycleTutorialStep(int direction) {
+        int first = story.PrologueTutorialManager.Step.MOVE.ordinal();
+        int last = story.PrologueTutorialManager.Step.PRACTICE.ordinal();
+        tutorialStep = first + Math.floorMod(tutorialStep - first + direction, last - first + 1);
+    }
+
+    private void jumpToTutorialStep() {
+        teleport(GamePanel.DebugDestination.TUTORIAL);
+        gp.prologueTutorialManager.update();
+        gp.prologueTutorialManager.debugJumpTo(tutorialStep());
+        feedback = "Tutorial: krok " + tutorialStep().label;
+    }
+
     private void teleport(GamePanel.DebugDestination destination) {
         gp.debugTeleport(destination);
         returnState = GameState.PLAYING;

@@ -324,7 +324,12 @@ public final class Campaign {
         int fallbackX=(returnMap.equals(SECOND)?12:anchorOpen?146:LevelManager.RUN_PLAYER_SPAWN_COL)*gp.tileSize;
         int fallbackY=(returnMap.equals(SECOND)?13:anchorOpen?8:LevelManager.RUN_PLAYER_SPAWN_ROW)*gp.tileSize;
         lastReturnPoint=new ReturnPoint(returnMap,Values.integer(in,"campaign.returnX",fallbackX),Values.integer(in,"campaign.returnY",fallbackY));
-        combatTicks=0; rebirthTicks=0; rewardStage=0; rewardTicks=0; maps.clear();
+        combatTicks=0; rebirthTicks=0; rewardStage=0; rewardTicks=0;
+        rememberWorld(in);
+    }
+
+    public void rememberWorld(Properties in) {
+        maps.clear();
         for (String key : in.stringPropertyNames()) if (key.startsWith("world.")) {
             int split=key.indexOf('#');
             if (split>6) maps.computeIfAbsent(key.substring(6,split), k -> new Properties()).setProperty(key.substring(split+1),in.getProperty(key));

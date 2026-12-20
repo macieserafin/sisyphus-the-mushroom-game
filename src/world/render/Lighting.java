@@ -43,6 +43,8 @@ public class Lighting {
         Color fog;
         float fogAlpha;
         boolean zones;
+        float clearedDarkness = -1;
+        float clearedVignette = -1;
     }
 
     private static final class Emitter {
@@ -89,6 +91,7 @@ public class Lighting {
     private BufferedImage zoneImage;
     private String ambientMap = "";
     private Ambient ambient = new Ambient();
+    private float cleared;
     private boolean enabled;
     private int tick;
 
@@ -174,9 +177,12 @@ public class Lighting {
             return;
         }
         updateAmbient();
+        updateCleared();
+        float baseDarkness = ambient.clearedDarkness < 0 ? ambient.darkness : ambient.darkness + (ambient.clearedDarkness - ambient.darkness) * cleared;
+        float vignetteAlpha = ambient.clearedVignette < 0 ? ambient.vignette : ambient.vignette + (ambient.clearedVignette - ambient.vignette) * cleared;
         var phase=gp.narrative.daylight()?world.DayCycle.at(gp.narrative.state.ticks()):new world.DayCycle(0,0,0);
         float twilight=Math.max(phase.dawn(),phase.dusk());
-        float sceneDarkness=Math.min(0.9f,ambient.darkness+phase.night()*0.65f+twilight*0.06f);
+        float sceneDarkness=Math.min(0.9f,baseDarkness+phase.night()*0.65f+twilight*0.06f);
         boolean isDark = sceneDarkness >= 0.01f;
         lights = 0;
         if (isDark) {
@@ -238,8 +244,8 @@ public class Lighting {
             g.drawImage(sprite != null ? sprite : wash(r, lc[i]), x - r, y - r, null);
         }
 
-        if (ambient.vignette > 0) {
-            g.setComposite(AlphaComposite.SrcOver.derive(ambient.vignette));
+        if (vignetteAlpha > 0) {
+            g.setComposite(AlphaComposite.SrcOver.derive(vignetteAlpha));
             g.drawImage(vignette, 0, 0, null);
         }
         float danger = dangerLevel();
@@ -262,6 +268,13 @@ public class Lighting {
         }
         return (float) (0.5 + 0.25 * Math.sin(tick * 0.14));
     }
+
+    private void updateCleared() {
+        if (ambient.clearedDarkness < 0 || !gp.levelManager.arenaCleared()) { cleared = 0; return; }
+        cleared = gp.visuals.reduceMotion() ? 1 : Math.min(1, cleared + 1 / 150f);
+    }
+
+    public float arenaClearedBlend() { return cleared; }
 
     private void updateAmbient() {
         String path = gp.tileM.currentMapPath();
@@ -293,6 +306,8 @@ public class Lighting {
             a.vignette = 0.34f;
             a.fog = Palette.GOO_LIGHT;
             a.fogAlpha = 0.07f;
+            a.clearedDarkness = 0.04f;
+            a.clearedVignette = 0.06f;
         } else if (path.contains("byt_arena")) {
             a.darkness = 0.50f;
             a.color = Palette.AMBIENT_VOID;

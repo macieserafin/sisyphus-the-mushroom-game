@@ -11,6 +11,7 @@ import progression.Relics;
 import save.GameSaves;
 import settings.AudioSettings;
 import settings.ComfortSettings;
+import settings.DeveloperSettings;
 import settings.ControlSettings;
 import settings.VisualSettings;
 import ui.ChoiceMenu;
@@ -86,6 +87,7 @@ public class GamePanel extends JPanel implements Runnable {
     public final Settings settings = Settings.load(store);
     public final ComfortSettings comfort = new ComfortSettings(settings);
     public final VisualSettings visuals = new VisualSettings(settings);
+    public final DeveloperSettings developer = new DeveloperSettings(settings);
     public GameSaves saves;
 
     public KeyHandler keyH = new KeyHandler(this);
@@ -168,6 +170,8 @@ public class GamePanel extends JPanel implements Runnable {
     public final world.render.SceneCamera sceneCamera = new world.render.SceneCamera(this);
     public final ui.NarrativeView narrativeView = new ui.NarrativeView(this);
     public final ui.TitleCard titleCard = new ui.TitleCard(this);
+    public final ui.StartupScreen startupScreen = new ui.StartupScreen(this);
+    public final ui.DeveloperNote developerNote = new ui.DeveloperNote(this);
     public final story.NarrativeDirector narrative = new story.NarrativeDirector(this);
     public final level.ChapterOne chapterOne = new level.ChapterOne(this);
     public final ui.WorldMapMenu worldMap = new ui.WorldMapMenu(this);
@@ -328,6 +332,8 @@ public class GamePanel extends JPanel implements Runnable {
 
     private void updateWorld() {
         saves.tick();
+        if (startupScreen.active()) { startupScreen.update(); return; }
+        if (developerNote.visible()) { developerNote.update(); return; }
         if (blinkTravel != null) {
             ui.update(); effects.update();
             if (++blinkTravelTick == 14) {
@@ -537,12 +543,21 @@ public class GamePanel extends JPanel implements Runnable {
     }
 
     private void renderScene(Graphics2D g2) {
+        renderWorld(g2);
+        if (!startupScreen.active()) developerNote.draw(g2);
+    }
+
+    private void renderWorld(Graphics2D g2) {
         g2.setRenderingHint(
                 RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR
         );
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
+        if (startupScreen.active()) {
+            startupScreen.draw(g2);
+            return;
+        }
         if (gameState == GameState.MENU || gameState == GameState.CUTSCENE
                 || storySequenceManager.isVisualNovelSequenceActive()) {
             if (gameState == GameState.MENU) {

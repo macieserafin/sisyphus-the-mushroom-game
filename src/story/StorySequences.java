@@ -12,7 +12,10 @@ public final class StorySequences {
     }
 
     public static StorySequence openingIntro(GamePanel gp) {
-        return StoryScriptLoader.load("opening_intro", sourceActions(gp, null));
+        Map<String, Runnable> actions = sourceActions(gp, null);
+        actions.put("title prologue from_black keep", () -> gp.titleCard.show(gp.narrative.get("title.prologue.text"), true, true));
+        actions.put("title_release", () -> gp.titleCard.release(36));
+        return StoryScriptLoader.load("opening_intro", actions, Map.of("title", () -> !gp.titleCard.active()));
     }
 
     public static StorySequence prologueBytEncounterIntro(GamePanel gp) {
