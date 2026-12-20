@@ -49,6 +49,15 @@ public final class ChapterOne {
             default -> throw new IllegalStateException("Unknown healing_slime step " + a[0]);
         });
         narrative.registerWait("healing_slime", a -> () -> slimeMode != 1 && slimeMode != 2);
+        narrative.registerAction("gift", a -> switch (a[0]) {
+            case "show" -> {
+                var item = ui.NarrativeView.Gift.valueOf(a[1]);
+                yield () -> gp.narrativeView.showGift(item, narrative.stage.point(a[2]));
+            }
+            case "hide" -> gp.narrativeView::hideGift;
+            default -> throw new IllegalStateException("Unknown gift step " + a[0]);
+        });
+        narrative.registerWait("gift", a -> gp.narrativeView::giftArrived);
         narrative.registerAction("stone", a -> () -> stone(a[0]));
         narrative.registerAction("hammer", a -> () -> hammer(a[0], a[1].equals("on")));
         narrative.registerAction("bench", a -> () -> benchRepaired = true);
@@ -243,7 +252,7 @@ public final class ChapterOne {
     private void departed() {
         opened();
         for (String room : gp.narrative.list("requiredRooms")) gp.narrative.state.set("visit." + room);
-        facts("scene.prepare", "departure.ready", "visits.done");
+        facts("scene.prepare", "departure.ready", "visits.done", "item.torch");
         gp.campaign.prepareDeparture();
     }
 
@@ -260,7 +269,19 @@ public final class ChapterOne {
     public void debug(String action) {
         switch (action) {
             case "visits" -> { opened(); for (String room : gp.narrative.list("requiredRooms")) gp.narrative.state.set("visit." + room); }
-            case "prepare" -> { opened(); for (String room : gp.narrative.list("requiredRooms")) gp.narrative.state.set("visit." + room); gp.levelManager.enterInterior(Interior.SAGE); }
+            case "prepare" -> {
+                opened();
+                for (String room : gp.narrative.list("requiredRooms")) gp.narrative.state.set("visit." + room);
+                gp.levelManager.enterInterior(Interior.SAGE);
+                gp.narrative.play("prepare");
+            }
+            case "pickaxe" -> {
+                opened();
+                gp.levelManager.enterInterior(Interior.SMITHY);
+                var smith = gp.narrative.stage.point("smith");
+                gp.player.setWorldPosition(smith.x - gp.tileSize, smith.y);
+                gp.narrative.play("smith.intro");
+            }
             case "intros" -> { opened(); gp.forest.debugResetServices(); for (String id : new String[]{"smith.intro", "witch.intro", "dojo.intro"}) gp.narrative.state.remove("scene." + id); gp.levelManager.enterInterior(Interior.SMITHY); }
             case "rearm" -> gp.narrative.rearmAll();
             case "bed" -> { departed(); gp.levelManager.enterInterior(Interior.SAGE); openBed(); }

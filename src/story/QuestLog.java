@@ -16,6 +16,45 @@ import java.util.Set;
 // reaches the village. Progress comes from game events (kills, chests, doors) or is read from the game state
 // every frame (story flags, banked mushrooms, purchases), so debug teleports and saved data stay in sync.
 public class QuestLog {
+    private final Set<String> rewarded = new java.util.TreeSet<>();
+    private java.util.function.BiConsumer<Integer,Integer> grant;
+    public void setRewardHandler(java.util.function.BiConsumer<Integer,Integer> handler) { grant=handler; }
+
+    private record Reward(int mushrooms,int xp) {
+        String text(Properties data) {
+            return mushrooms==0 ? data.getProperty("reward.xp").formatted(xp)
+                    : data.getProperty("reward.message").formatted(mushrooms,xp);
+        }
+        static Reward read(Properties data,String id) {
+            String[] parts=data.getProperty("reward."+id).split(",");
+            return new Reward(Integer.parseInt(parts[0]),Integer.parseInt(parts[1]));
+        }
+    }
+
+    public String rewardText(Properties data,String id) {
+        return Reward.read(data,id).text(data);
+    }
+
+    private void award(String id) {
+        if(definitions==null || grant==null || rewarded.contains(id) || !definitions.containsKey("reward."+id))return;
+        Reward reward=Reward.read(definitions,id);
+        rewarded.add(id);
+        grant.accept(reward.mushrooms(),reward.xp());
+        notices.add(reward.text(definitions));
+    }
+
+    public void restoreRewards(GamePanel gp) {
+        var facts=gp.narrative.state;
+        for(Quest q:quests.values()) {
+            if(q.state==State.DONE && definitions.containsKey("reward."+q.id))rewarded.add(q.id);
+        }
+        if(facts.has("departure.ready"))rewarded.add(VILLAGE);
+        if((facts.has("world.documents") || gp.forest.documents()) && (facts.has("world.anchor") || gp.campaign.anchorOpen()))
+            rewarded.add(FOREST);
+        if(facts.has("world.boss") || gp.campaign.bossCleared() || get(FOREST).state==State.DONE)rewarded.add(KING);
+        if(facts.has("world.report") || gp.forest.reported())rewarded.add("core_research");
+    }
+
     private Runnable onChange;
     public void setOnChange(Runnable listener){onChange=listener;}
     private void changed(){if(onChange!=null)onChange.run();}
@@ -87,6 +126,7 @@ public class QuestLog {
     }
 
     public void reset() {
+        rewarded.clear();
         definitions = null;
         loaded = new Properties();
         quests.clear();
@@ -217,6 +257,7 @@ public class QuestLog {
         changed();
         completed.add(0, quest);
         notices.add("Quest complete: " + quest.title);
+        award(quest.id.equals(FOREST) && quest.staged() ? KING : quest.id);
         if (quest.next != null) {
             start(quest.next);
         }
@@ -247,6 +288,7 @@ public class QuestLog {
         for (Quest quest : completed) {
             done.append(done.length() == 0 ? "" : ",").append(quest.id);
         }
+        out.setProperty("quests.rewarded",String.join(",",rewarded));
         out.setProperty("quests.completed", done.toString());
         out.setProperty("quests.houses", String.join(",", new java.util.TreeSet<>(visitedHouses)));
     }
@@ -254,6 +296,7 @@ public class QuestLog {
     public void load(Properties in) {
         reset();
         loaded = in;
+        for(String id:in.getProperty("quests.rewarded","").split(","))if(!id.isBlank())rewarded.add(id);
         for (Quest quest : quests.values()) {
             restoreSaved(quest);
         }
@@ -331,6 +374,7 @@ public class QuestLog {
     }
     public void syncStages(NarrativeState facts) {
         if (definitions == null) return;
+        if(facts.has("world.documents") && facts.has("world.anchor"))award(FOREST);
         for (Quest q : quests.values()) {
             if (!q.staged() || q.state == State.DONE) continue;
             if (q.state == State.HIDDEN && facts.matches(definitions.getProperty("quest."+q.id+".start", ""))) {

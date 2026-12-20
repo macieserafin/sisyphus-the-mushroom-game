@@ -165,6 +165,7 @@ public final class Campaign {
         boolean first=!anchorOpen;
         Properties previous = gp.saves.snapshot();
         anchorOpen = true;
+        gp.narrative.refresh();
         ensureReturnPortal();
         gp.questLog.complete(QuestLog.FOREST);
         boolean saved=first&&gp.narrative.enabled() ? gp.saves.checkpointAt("maps/village.txt",VillageLayout.SPAWN_COL,VillageLayout.SPAWN_ROW) : gp.saves.checkpoint();
@@ -190,6 +191,7 @@ public final class Campaign {
     public void bossDefeated() {
         bossCleared = true; clearCombat(); gp.enemyShots.clear(); gp.bulletManager.clearBullets();
         gp.forest.bossSample();
+        gp.narrative.refresh();
         if (started && gp.narrative.enabled()) gp.chapterOne.placeCoreRemains();
         if (started) {
             rewardStage = 1; rewardTicks = 120;

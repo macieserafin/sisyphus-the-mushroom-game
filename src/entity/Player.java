@@ -187,7 +187,7 @@ public class Player extends Entity {
         maxSpeed = BASE_MAX_SPEED + gp.progression.bonusSpeed();
         speed = (int)Math.round(maxSpeed);
         runDamageMultiplier = 1.0;
-        maxHealth = BASE_MAX_HEALTH + gp.progression.healthUpgrades();
+        maxHealth = BASE_MAX_HEALTH + gp.progression.healthUpgrades() + (gp.forest != null && gp.forest.grottoOpened() ? 1 : 0);
         maxShield = BASE_MAX_SHIELD + gp.progression.shieldUpgrades();
         health = maxHealth;
         alive = true;
@@ -360,7 +360,7 @@ public class Player extends Entity {
         if (sheet == null || !gp.tileM.currentMapPath().equals(mineMap) || hurtFlashTicks > 0 || hurtKnockbackCounter > 0) { cancelMining(); return; }
         int swing = sheet.frameCount * sheet.frameTicks, contact = Integer.parseInt(sheet.property("contactFrame", "4"));
         int frameIndex = mineTicks % swing / sheet.frameTicks;
-        animator.holdPose(PlayerAnimator.State.IDLE, sheet, frameIndex, facing);
+        animator.holdPose(PlayerAnimator.State.MINE, sheet, frameIndex, facing);
         if (mineTicks % swing == contact * sheet.frameTicks) {
             gp.playSoundEffect(audio.Sound.MINE);
             gp.effects.burst(mineTargetX, mineTargetY, 8, 2.2, world.render.EffectsManager.SPARK);
@@ -370,7 +370,7 @@ public class Player extends Entity {
         if (++mineTicks >= swing * 2) { mineTicks = -1; animator.clearPose(); }
     }
     private void drawPickaxe(Graphics2D g2, SpriteSheet.Frame frame, int footX, int footY) {
-        if (!mining() || frame.sheet == null || !frame.sheet.name.endsWith("player_mine")) return;
+        if (!mining() || animator.state() != PlayerAnimator.State.MINE) return;
         if (pickaxe == null) {
             try (var in = getClass().getResourceAsStream("/objects/pickaxe.png")) { pickaxe = javax.imageio.ImageIO.read(in); }
             catch (java.io.IOException | RuntimeException e) { return; }
@@ -1292,12 +1292,20 @@ public class Player extends Entity {
         speed = (int)Math.round(maxSpeed);
     }
 
+    public SpriteSheet.Frame torchFrame() {
+        if (!alive || scriptedHold || scriptedHidden
+                || gp.campaign.rebirthing() || gp.narrative.busy() || gp.storySequenceManager.isActive()
+                || !gp.narrative.torchLit()) return null;
+        return animator.torchFrame();
+    }
+
     public void draw(Graphics2D g2){
         if (scriptedHidden || (!alive && deathTicks <= 0)) {
             return;
         }
 
-        SpriteSheet.Frame frame = animator.frame();
+        SpriteSheet.Frame torch = torchFrame();
+        SpriteSheet.Frame frame = torch != null ? torch : animator.frame();
         int footX = screenX + gp.tileSize / 2 + scriptedDrawOffsetX;
         int footY = screenY + gp.tileSize + scriptedDrawOffsetY;
 

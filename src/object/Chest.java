@@ -16,6 +16,16 @@ public class Chest extends SuperObject {
     private static final int BIG_LOOT = 15;
     private static final Random RANDOM = new Random();
 
+    private boolean permanentHeart;
+
+    public static Chest grotto() {
+        Chest chest = new Chest();
+        chest.permanentHeart = true;
+        return chest;
+    }
+
+    public boolean isGrottoReward() { return permanentHeart; }
+
     public Chest() {
         name = "Chest";
 
@@ -32,13 +42,18 @@ public class Chest extends SuperObject {
     public void onPlayerTouch(GamePanel gp, Player player, int objectIndex) {
         double cx = worldX + gp.tileSize / 2.0;
         double groundY = worldY + gp.tileSize;
-        gp.questLog.advance(QuestLog.CHESTS, 1);
+        if (permanentHeart) {
+            if (!player.alive || !gp.forest.claimGrottoHeart()) return;
+            player.addMaxHealth(1);
+            gp.ui.showMessage(PowerUp.Kind.HEART.label);
+        } else gp.questLog.advance(QuestLog.CHESTS, 1);
         gp.entities.removeObject(this);
         gp.saves.requestProgressSave();
         gp.effects.burst(cx, groundY - 20, 20, 3, EffectsManager.GOLD);
         gp.effects.ring(cx, groundY - 10, 50, 14, EffectsManager.GOLD[1], true);
         gp.playSoundEffect(Sound.CHEST);
 
+        if (permanentHeart) return;
         if (RANDOM.nextBoolean()) {
             gp.entities.addFreeObject(PowerUp.random(cx, groundY));
             MushroomPickup.scatter(gp, cx, groundY, SMALL_LOOT);

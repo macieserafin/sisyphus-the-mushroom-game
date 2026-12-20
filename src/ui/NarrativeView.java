@@ -12,11 +12,16 @@ public final class NarrativeView {
     private String title = "", body = "";
     private int lock, remaining;
     private Runnable confirmed;
-    private BufferedImage document;
+    private BufferedImage document, popupImage;
     private String documentTitle = "", documentText = "";
     private int page, pageCount = 1, readLock;
     private boolean throughRequired;
     private boolean reading;
+    private static final int GIFT_TRAVEL = 36;
+    public enum Gift { TORCH, PICKAXE }
+    private Gift gift;
+    private Point giftGiver;
+    private int giftTick;
     private boolean illustrated=true;
     private Runnable readDone;
     private final Map<String, BufferedImage> images = new HashMap<>();
@@ -25,10 +30,15 @@ public final class NarrativeView {
     public boolean documentVisible() { return document != null || !documentText.isBlank(); }
     public boolean reading() { return reading; }
     public void show(String title, String body, int frames, Runnable confirmed) {
+        show(title,body,"",frames,confirmed);
+    }
+    public void show(String title, String body, String path, int frames, Runnable confirmed) {
+        popupImage=path.isBlank()?null:image(path);
         this.title = title; this.body = body; this.confirmed = confirmed;
         lock = 20; remaining = frames>0?Math.max(21,frames):0; gp.keyH.clearGameplayInput();
     }
     public void tick() {
+        if (gift != null && giftTick < GIFT_TRAVEL) giftTick++;
         if (lock > 0) lock--;
         if (readLock > 0) readLock--;
         if (modal() && remaining > 0 && --remaining == 0) confirm();
@@ -90,19 +100,92 @@ public final class NarrativeView {
             } catch (java.io.IOException e) { throw new IllegalStateException(e); }
         });
     }
-    public void reset() { throughRequired = false; confirmed = null; document = null; documentTitle = ""; documentText = ""; reading = false; readDone = null; page = 0; }
+    public void showGift(Gift item, Point giver) {
+        gift = item;
+        giftGiver = giver != null ? giver : new Point(gp.player.worldX, gp.player.worldY);
+        giftTick = gp.visuals.reduceMotion() || giver == null ? GIFT_TRAVEL : 0;
+    }
+
+    public Gift gift() { return gift; }
+    public boolean giftArrived() { return giftTick >= GIFT_TRAVEL; }
+    public void hideGift() { gift = null; giftGiver = null; giftTick = 0; }
+
+    private void drawGift(Graphics2D graphics) {
+        var g = (Graphics2D) graphics.create();
+        gp.sceneCamera.frameRoom(g);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        double t = giftTick / (double) GIFT_TRAVEL;
+        double travel = t * t * (3 - 2 * t);
+        int dx = giftGiver.x - gp.player.worldX;
+        int dy = giftGiver.y - gp.player.worldY;
+        boolean close = Math.hypot(dx, dy) <= gp.tileSize * 2;
+        boolean vertical = close && Math.abs(dx) < Math.abs(dy);
+        int side = dx > 0 ? -1 : 1;
+        int startX = dx + side * (vertical ? 42 : gp.tileSize / 3);
+        int startY = dy + (vertical ? 24 : close ? -16 : gp.tileSize);
+        boolean abovePlayer = vertical && dy < 0;
+        int endX = abovePlayer ? side * gp.tileSize : 0;
+        int endY = abovePlayer ? -20 : -39;
+        double arc = Math.sin(Math.PI * t);
+        double bend = vertical && dy > 0 ? side * 32 * arc : 0;
+        int x = gp.player.screenX + gp.tileSize / 2 + (int) Math.round(startX * (1 - travel) + endX * travel + bend);
+        int y = gp.player.screenY + (int) Math.round(startY * (1 - travel) + endY * travel - 20 * arc);
+        int size = 36 + 12 * (int) Math.round(2 * travel);
+        g.translate(x, y);
+        var before = g.getComposite();
+        if (close) g.setComposite(AlphaComposite.SrcOver.derive((float) (.45 + .55 * travel)));
+        g.setPaint(new RadialGradientPaint(0, 0, size, new float[]{0, .55f, 1},
+                new Color[]{new Color(53, 26, 12, 245), new Color(102, 54, 16, 185), new Color(248, 169, 57, 0)}));
+        g.fillRect(-size, -size, size * 2, size * 2);
+        g.setComposite(before);
+        switch (gift) {
+            case TORCH -> InventoryIcons.draw(g, "TORCH", -size / 2, -size / 2, size);
+            case PICKAXE -> {
+                var pickaxe = image("objects/pickaxe.png");
+                int scale = size / 12;
+                int w = pickaxe.getWidth() * scale, h = pickaxe.getHeight() * scale;
+                g.drawImage(pickaxe, -w / 2, -h / 2, w, h, null);
+            }
+        }
+        if (giftArrived()) {
+            glint(g, -28, -19, 3);
+            glint(g, -10, -33, 2);
+            glint(g, 27, 16, 3);
+        }
+        g.dispose();
+    }
+
+    private static void glint(Graphics2D g, int x, int y, int unit) {
+        g.setColor(new Color(0xFFCA60));
+        g.fillRect(x - 2 * unit, y, 5 * unit, unit);
+        g.fillRect(x, y - 3 * unit, unit, 7 * unit);
+        g.setColor(new Color(0xFFF3BD));
+        g.fillRect(x - unit, y - unit, 3 * unit, 3 * unit);
+    }
+
+    public void reset() { hideGift(); throughRequired = false; confirmed = null; document = null; documentTitle = ""; documentText = ""; reading = false; readDone = null; page = 0; }
     public void draw(Graphics2D g) {
+        if (gift != null) drawGift(g);
         if (documentVisible()) drawDocument(g);
         if (!modal()) return;
         g.setColor(new Color(4,9,13,210)); g.fillRect(0,0,gp.screenWidth,gp.screenHeight);
-        int w = Math.min(620,gp.screenWidth-60), x=(gp.screenWidth-w)/2, y=gp.screenHeight/2-120;
-        UiSkin.frame(g,x,y,w,240);
+        int w=Math.min(popupImage==null?620:Math.max(620,popupImage.getWidth()+50),gp.screenWidth-60);
+        int x=(gp.screenWidth-w)/2;
+        g.setFont(UiFonts.of(Font.PLAIN,16));
+        List<String> lines=wrap(g,body,w-50);
+        int imageHeight=popupImage==null?0:popupImage.getHeight()+16;
+        int h=Math.max(240,128+lines.size()*22+imageHeight), y=(gp.screenHeight-h)/2;
+        UiSkin.frame(g,x,y,w,h);
         g.setFont(UiFonts.of(Font.BOLD,21)); g.setColor(UiSkin.GOLD); g.drawString(title,x+25,y+38);
         g.setFont(UiFonts.of(Font.PLAIN,16)); g.setColor(UiSkin.TEXT);
         int lineY=y+75;
-        for(String line:wrap(g,body,w-50)) { if(line.isEmpty()){lineY+=6;continue;} g.drawString(line,x+25,lineY);lineY+=22; }
+        if(popupImage!=null) {
+            g.drawImage(popupImage,(gp.screenWidth-popupImage.getWidth())/2,y+54,null);
+            lineY+=imageHeight;
+        }
+        for(String line:lines) { if(line.isEmpty()){lineY+=6;continue;} g.drawString(line,x+25,lineY);lineY+=22; }
         g.setFont(UiFonts.of(Font.BOLD,12)); g.setColor(UiSkin.GOLD);
-        g.drawString("ENTER  CONTINUE",x+25,y+215);
+        g.drawString("ENTER  CONTINUE",x+25,y+h-25);
     }
     private int paperWidth() { return Math.min(760,gp.screenWidth-48); }
     private int paperBottom() { return reading ? gp.screenHeight-22 : gp.screenHeight-gp.ui.dialogueReserve()-12; }

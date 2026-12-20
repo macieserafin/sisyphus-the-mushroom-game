@@ -29,4 +29,8 @@ public final class Palette {
     public static final Color AMBIENT_ARENA = new Color(0x07140F);
     public static final Color AMBIENT_VOID = new Color(0x150A22);
     public static final Color AMBIENT_DUSK = new Color(0x24123A);
+    public static final Color AMBIENT_CANOPY = new Color(0x14280A);
+    public static final Color SUN = new Color(0xFFC24A);
+    public static final Color SUN_CANOPY = new Color(0xEAD03C);
+    public static final Color SUN_SHADE = new Color(0xD9774A);
 }

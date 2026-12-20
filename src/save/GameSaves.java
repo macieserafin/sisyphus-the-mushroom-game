@@ -226,6 +226,10 @@ public class GameSaves {
     private void prepareRebirth(Properties data) {
         story.NarrativeState clock=new story.NarrativeState();clock.load(data);
         if(!clock.has("respawn.hourApplied")){clock.advanceHour();clock.set("respawn.hourApplied");}
+        if(gp.campaign.inArena() && gp.narrative.enabled()) {
+            clock.set("defeated.king");
+            clock.set("scene.firstDefeat");
+        }
         clock.save(data);
         level.MapMemory.regenerateSurvivors(data);
         var point=gp.campaign.returnPoint();

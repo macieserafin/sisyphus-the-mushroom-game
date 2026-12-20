@@ -119,6 +119,17 @@ public class LevelManager {
         gp.requestVillageAwakening();
     }
 
+    public void returnThroughGate() {
+        if (!gp.campaign.started() || !gp.campaign.inForest() || gp.isBlinkTransition()) return;
+        if (gp.campaign.inCombat()) {
+            gp.ui.showMessage("In combat: passage locked");
+            return;
+        }
+        int col=VillageLayout.GATE_OPENING_COL, row=VillageLayout.PORTAL_ROW-2;
+        if (gp.forest.isPreview() || gp.saves.checkpointAt(HUB_MAP_PATH,col,row))
+            gp.blinkTransition(() -> loadHubAt(col,row));
+    }
+
     public void startRun() {
         if (gp.campaign.inCombat()) { gp.ui.showMessage("In combat: portals locked"); return; }
         if (gp.campaign.started()) {
@@ -127,9 +138,11 @@ public class LevelManager {
                 else gp.campaign.say("forest.anchor.pending","");
                 return;
             }
+            var previous=gp.saves.snapshot();
             runActive = true;
             loadManualRunFloor(false);
             if(gp.campaign.anchorOpen()&&!gp.narrative.enabled())gp.player.setWorldPosition(146 * gp.tileSize, 8 * gp.tileSize);
+            if(!gp.forest.isPreview() && !gp.saves.saveProgress())gp.saves.restoreSnapshot(previous);
             return;
         }
         java.util.Properties previous=gp.saves.snapshot();

@@ -123,6 +123,7 @@ public class GamePanel extends JPanel implements Runnable {
     public QuestLog questLog = new QuestLog();
     private final ArrayDeque<String> questNotices = new ArrayDeque<>();
     public QuestMenu questMenu = new QuestMenu(this);
+    public final ui.InventoryMenu inventory = new ui.InventoryMenu(this);
     public SkillTreeMenu skillTreeMenu = new SkillTreeMenu(this);
     public ModMenu modMenu = new ModMenu(this);
     public DisplayManager display = new DisplayManager(this);
@@ -191,6 +192,10 @@ public class GamePanel extends JPanel implements Runnable {
         saves = new GameSaves(this);
         wallet.setOnChange(saves::requestProgressSave);
         progression.setOnChange(saves::requestProgressSave);
+        questLog.setRewardHandler((mushrooms,xp) -> {
+            wallet.collect(mushrooms);
+            progression.gainExperience(xp);
+        });
         questLog.setOnChange(saves::requestProgressSave);
     }
 
@@ -352,6 +357,7 @@ public class GamePanel extends JPanel implements Runnable {
         if (narrativeView.reading() && !narrative.busy()) { ui.update();narrativeView.tick(); return; }
         if (gameState != GameState.MENU) { narrativeView.tick(); titleCard.update(); }
         if (gameState == GameState.MAP) return;
+        if (gameState == GameState.INVENTORY) return;
         if (gameState == GameState.CHOICE) { choiceMenu.update(); return; }
         if (gameState == GameState.MOD_MENU) return;
         if (gameState == GameState.MENU) {

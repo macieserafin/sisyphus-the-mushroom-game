@@ -63,7 +63,7 @@ class TileEdges {
             int dir = pendingDirections[i];
             Tile neighbour = neighbour(map, col, row, dir);
             BufferedImage overlay = overlays.get(neighbour.blendSource)[dir];
-            g2.drawImage(overlay, screenX, screenY, tileSize, tileSize, null);
+            g2.drawImage(map.shade(overlay), screenX, screenY, tileSize, tileSize, null);
         }
     }
 

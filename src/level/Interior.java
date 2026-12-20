@@ -19,7 +19,7 @@ public enum Interior {
     public static final int DOJO_GUN_CABINET_ROW = 2;
 
     public static final VillageLayout.Readable[] SAGE_NOTES = {
-            new VillageLayout.Readable("escape_map", 7, 1, "A hand-drawn map of the village. Every road out is crossed in red.", "In the corner, very small: \"the gate only opens one way\"."),
+            new VillageLayout.Readable("escape_map", 7, 1, "A hand-drawn map of the village. Every road out is crossed in red.", "In the corner, very small: \"the gate lets you back. The forest doesn't let you forget.\""),
             new VillageLayout.Readable("tally_wall", 11, 1, "Tally marks. Thousands of them. They cover the wall and carry on behind the bookshelves."),
             new VillageLayout.Readable("dug_hole", 2, 7, "A hole dug straight down through the floorboards.", "At the bottom: more floorboards. The same floorboards."),
             new VillageLayout.Readable("papers_floor", 8, 4, "Notes in a shaky hand: \"Tried the river. Tried the lake. Tried the forest, twelve hundred times.\"", "\"Tried dying on purpose. Woke on the plaza. Every time.\""),

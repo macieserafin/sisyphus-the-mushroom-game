@@ -17,6 +17,7 @@ public class Ambience {
     private static final int MAX_EMITTED = 90;
     private static final int MAX_ACTORS = 32;
     private static final int ALPHA_LEVELS = 8;
+    private static final int GLINT = 0xFFF3C8;
     private static final Set<String> WATER = Set.of("Water", "Deep water", "Lily pad");
     private static final Set<String> FIRES = Set.of("Campfire", "Cave wall (torch)", "Void brazier");
 
@@ -37,6 +38,7 @@ public class Ambience {
 
     private static final class Profile {
         int pollen, leaves, dust, fireflies, spores, embers, sparkles, ripples;
+        int dayPollen, dayDust;
         boolean clouds;
         Color sporeColor = Palette.GOO_LIGHT;
         float wind = 1f;
@@ -137,9 +139,10 @@ public class Ambience {
         int minY = cameraY - MARGIN, maxY = cameraY + gp.screenHeight + MARGIN;
 
         int slot = 0;
-        slot = fill(slot, Kind.POLLEN, scaled(profile.pollen), minX, maxX, minY, maxY);
+        float motes = gp.lighting.motes();
+        slot = fill(slot, Kind.POLLEN, scaled(profile.pollen + Math.round(profile.dayPollen * motes)), minX, maxX, minY, maxY);
         slot = fill(slot, Kind.LEAF, scaled(profile.leaves), minX, maxX, minY, maxY);
-        slot = fill(slot, Kind.DUST, scaled(profile.dust), minX, maxX, minY, maxY);
+        slot = fill(slot, Kind.DUST, scaled(profile.dust + Math.round(profile.dayDust * motes)), minX, maxX, minY, maxY);
         slot = fill(slot, Kind.FIREFLY, scaled(profile.fireflies), minX, maxX, minY, maxY);
         slot = fill(slot, Kind.SPORE, scaled(profile.spores), minX, maxX, minY, maxY);
         slot = fill(slot, Kind.EMBER, scaled(profile.embers), minX, maxX, minY, maxY);
@@ -381,6 +384,8 @@ public class Ambience {
         Profile p = new Profile();
         if (path.contains("village")) {
             p.pollen = 26;
+            p.dayPollen = 22;
+            p.dayDust = 18;
             p.leaves = 8;
             p.fireflies = 14;
             p.sparkles = 16;
@@ -389,6 +394,8 @@ public class Ambience {
             p.cloudShade = 0.24f;
         } else if (path.contains("level1_forest")) {
             p.pollen = 30;
+            p.dayPollen = 26;
+            p.dayDust = 24;
             p.leaves = 10;
             p.fireflies = 10;
             p.sparkles = 20;
@@ -527,6 +534,10 @@ public class Ambience {
     }
 
     public void drawShadows(Graphics2D g, int cameraX, int cameraY, int div) {
+        drawShadows(g, cameraX, cameraY, div, 1f);
+    }
+
+    public void drawShadows(Graphics2D g, int cameraX, int cameraY, int div, float strength) {
         if (!hasShadows()) {
             return;
         }
@@ -539,7 +550,7 @@ public class Ambience {
                     || sx + sprite.getWidth() * div <= 0 || sy + sprite.getHeight() * div <= 0) {
                 continue;
             }
-            g.setComposite(AlphaComposite.SrcOver.derive(Math.min(1f, profile.cloudShade * c.alpha)));
+            g.setComposite(AlphaComposite.SrcOver.derive(Math.min(1f, profile.cloudShade * c.alpha * strength)));
             g.drawImage(sprite, sx / div, sy / div, null);
         }
     }
@@ -614,6 +625,7 @@ public class Ambience {
     }
 
     private void drawSet(Graphics2D g2, Particle[] set, boolean glowing) {
+        boolean motesLit = gp.lighting.motes() > 0;
         int cameraX = gp.player.worldX - gp.player.screenX;
         int cameraY = gp.player.worldY - gp.player.screenY;
         int s = gp.scale;
@@ -627,8 +639,23 @@ public class Ambience {
                 continue;
             }
             float level = twinkle(p) * baseAlpha(p.kind);
+            float glint = 0;
+            if ((p.kind == Kind.POLLEN || p.kind == Kind.DUST) && motesLit) {
+                glint = Math.min(1f, gp.lighting.beamAt(sx, sy) * 5f);
+                level = Math.min(1f, level + glint * 0.7f);
+            }
             int step = Math.round(level * ALPHA_LEVELS);
             if (step <= 0) {
+                continue;
+            }
+            if (glint > 0.35f) {
+                g2.setColor(color(GLINT, step));
+                g2.fillRect(sx, sy, s, s);
+                if (glint > 0.7f) {
+                    g2.setColor(color(GLINT, Math.max(1, step / 3)));
+                    g2.fillRect(sx - s, sy, s * 3, s);
+                    g2.fillRect(sx, sy - s, s, s * 3);
+                }
                 continue;
             }
             g2.setColor(color(p.color, step));

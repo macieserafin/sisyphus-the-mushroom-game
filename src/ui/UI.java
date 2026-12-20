@@ -145,6 +145,7 @@ public class UI {
         if (gp.gameState == GameState.QUESTS) {
             gp.questMenu.draw(this.g2);
         }
+        if (gp.gameState == GameState.INVENTORY) gp.inventory.draw(this.g2);
         if (gp.gameState == GameState.SKILLS) {
             gp.skillTreeMenu.draw(this.g2);
         }

@@ -24,6 +24,9 @@ public final class ForestScenes {
         }catch(IOException e){throw new IllegalStateException(e);}
     }
     public static void objects(GamePanel gp){
+        gp.entities.addObject(new object.ChapterObject(object.ChapterObject.Kind.VILLAGE_PATH),
+                LevelManager.RUN_PLAYER_SPAWN_COL,LevelManager.RUN_PLAYER_SPAWN_ROW);
+        if(!gp.forest.grottoOpened())gp.entities.addObject(object.Chest.grotto(),80,26);
         int[][] ores={{46,90},{36,54},{53,19},{88,89},{119,88},{139,21}};
         for(int i=0;i<ores.length;i++)add(gp,new ForestObject(ForestObject.Kind.ORE,"forest1.iron."+(i+1)),ores[i][0],ores[i][1],"forest1.iron."+(i+1));
         add(gp,new ForestObject(ForestObject.Kind.DOCUMENTS,""),60,66,"forest1.documents");
@@ -45,8 +48,10 @@ public final class ForestScenes {
         }catch(IOException e){throw new IllegalStateException(e);}return total;
     }
     public static void tick(GamePanel gp){
-        if(gp.narrative.enabled()||!gp.campaign.inForest()||!gp.campaign.started()||gp.forest.isPreview()||gp.campaign.anchorOpen()||gp.campaign.inCombat())return;
-        if(gp.player.worldY<=9*gp.tileSize&&gp.player.worldX>=143*gp.tileSize)gp.campaign.bindAnchor();
+        if(gp.narrative.enabled())return;
+        boolean inside=gp.campaign.inForest() && gp.campaign.started() && !gp.forest.isPreview()
+                && !gp.campaign.anchorOpen() && gp.player.worldY<=9*gp.tileSize && gp.player.worldX>=143*gp.tileSize;
+        if(gp.narrative.legacyAnchorReady(inside))gp.campaign.bindAnchor();
     }
     public static void drawTargets(Graphics2D g,GamePanel gp){
         for(Enemy e:gp.entities.enemies())if(e.alive&&gp.forest.dojoTarget(e.persistenceId))ui.UiSkin.PixelFont.draw(g,"!",e.worldX-gp.player.worldX+gp.player.screenX+18,e.worldY-gp.player.worldY+gp.player.screenY-16,2,ui.UiSkin.GOLD);

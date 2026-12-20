@@ -5,7 +5,11 @@ import entity.weapon.MeleeWeapon;
 
 public final class PlayerAnimator {
 
-    public enum State { IDLE, WALK, SPRINT, SHOOT, ATTACK, HURT, DEATH, ROLL, DASH }
+    public enum State {
+        IDLE, WALK, SPRINT, SHOOT, ATTACK, HURT, DEATH, ROLL, DASH, MINE;
+
+        private final String torchPath = "player/anim/player_torch_" + name().toLowerCase(java.util.Locale.ROOT);
+    }
 
     private static final String ROLL = "player/anim/player_roll";
     private static final String DASH = "player/anim/player_dash";
@@ -139,6 +143,14 @@ public final class PlayerAnimator {
             return poseDirection;
         }
         return reactionState != null ? reactionDirection : facing;
+    }
+
+    public SpriteSheet.Frame torchFrame() {
+        State current = state();
+        if (current == State.ROLL || current == State.DEATH || poseState == State.IDLE) return null;
+        int index = poseSheet != null ? poseFrame
+                : reactionState != null ? reaction.frameIndex() : locomotion.frameIndex();
+        return SpriteSheet.load(current.torchPath).frame(direction(), index);
     }
 
     public SpriteSheet.Frame frame() {

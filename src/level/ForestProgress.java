@@ -14,6 +14,23 @@ public final class ForestProgress {
     private boolean documents,supplies,shortcut,anchorTalk,sample,reported;
     private boolean smithNotified,witchNotified;
     private int iron,slimeKills;
+    private boolean grottoOpened;
+    public boolean grottoOpened(){return grottoOpened;}
+    public boolean claimGrottoHeart(){
+        if(grottoOpened)return false;
+        grottoOpened=true;
+        return true;
+    }
+    public void previewGrotto(){
+        beginPreview();
+        if(grottoOpened) {
+            gp.player.maxHealth--;
+            gp.player.health=Math.min(gp.player.health,gp.player.maxHealth);
+        }
+        grottoOpened=false;
+        gp.campaign.debugLifeCycle(false);
+        gp.player.setWorldPosition(81*gp.tileSize,26*gp.tileSize);
+    }
     private Properties preview;
     private boolean pendingSave;
     public ForestProgress(GamePanel gp){this.gp=gp;}
@@ -172,6 +189,7 @@ public final class ForestProgress {
         case "core_research"->ChapterText.get(reported?"forest.report.label":sample?"forest.sample.label":"forest.hypothesis.label");
         default->"";};}
     public void save(Properties p){
+        p.setProperty("forest.grottoOpened",""+grottoOpened);
         boolean[] flags={smithAsked,smithDone,witchAsked,witchDone,dojoAsked,dojoDone,documents,supplies,shortcut,anchorTalk,sample,reported,smithNotified,witchNotified};
         String[] names={"smithAsked","smithDone","witchAsked","witchDone","dojoAsked","dojoDone","documents","supplies","shortcut","anchorTalk","sample","reported","smithNotified","witchNotified"};
         for(int i=0;i<names.length;i++)p.setProperty("forest."+names[i],""+flags[i]);
@@ -179,6 +197,7 @@ public final class ForestProgress {
         p.setProperty("forest.mined",String.join(",",new TreeSet<>(mined)));p.setProperty("forest.dojoDead",String.join(",",new TreeSet<>(dojoDead)));
     }
     public void load(Properties p){
+        grottoOpened=Values.bool(p,"forest.grottoOpened");
         preview=null;pendingSave=false;smithAsked=Values.bool(p,"forest.smithAsked");smithDone=Values.bool(p,"forest.smithDone");witchAsked=Values.bool(p,"forest.witchAsked");witchDone=Values.bool(p,"forest.witchDone");
         dojoAsked=Values.bool(p,"forest.dojoAsked");dojoDone=Values.bool(p,"forest.dojoDone");documents=Values.bool(p,"forest.documents");supplies=Values.bool(p,"forest.supplies");shortcut=Values.bool(p,"forest.shortcut");
         anchorTalk=Values.bool(p,"forest.anchorTalk")||!p.containsKey("forest.anchorTalk")&&Values.bool(p,"campaign.anchor");sample=Values.bool(p,"forest.sample")||Values.bool(p,"campaign.boss");reported=Values.bool(p,"forest.reported")||Values.bool(p,"campaign.signExplained");

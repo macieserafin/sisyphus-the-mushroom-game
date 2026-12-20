@@ -8,21 +8,21 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 
 public final class ChapterObject extends SuperObject {
-    public enum Kind { ANCHOR, REST, NOTE, SIGN, DESCENT, WORKSHOP, VILLAGE_ANCHOR, BENCH, BED, REMAINS }
+    public enum Kind { VILLAGE_PATH, ANCHOR, REST, NOTE, SIGN, DESCENT, WORKSHOP, VILLAGE_ANCHOR, BENCH, BED, REMAINS }
     private final Kind kind;
     private int tick;
     private boolean revealed, dormant;
     private BufferedImage moss, carved, repaired;
     public ChapterObject(Kind kind) {
         this.kind = kind;
-        name = switch (kind) { case ANCHOR -> "Mycelium anchor"; case REST -> "Resting place";
+        name = switch (kind) { case VILLAGE_PATH -> "Village"; case ANCHOR -> "Mycelium anchor"; case REST -> "Resting place";
             case NOTE -> "Traveller's note"; case SIGN -> "Traveller's seal"; case DESCENT -> "Descent"; case WORKSHOP -> "Mara's workshop";
             case VILLAGE_ANCHOR -> "Old stone"; case BENCH -> "Bench"; case BED -> "Bed"; case REMAINS -> "Broken core"; };
         collision = kind == Kind.VILLAGE_ANCHOR || kind == Kind.BENCH;
         if (kind == Kind.VILLAGE_ANCHOR) solidArea = new Rectangle(6, 24, 36, 24);
         if (kind == Kind.BENCH) solidArea = new Rectangle(0, 18, 96, 24);
         if (kind == Kind.BED) return;
-        image = read(switch (kind) { case ANCHOR -> "anchor"; case REST -> "rest"; case WORKSHOP -> "workshop";
+        image = read(switch (kind) { case VILLAGE_PATH -> "portal"; case ANCHOR -> "anchor"; case REST -> "rest"; case WORKSHOP -> "workshop";
             case VILLAGE_ANCHOR -> "anchor_village"; case BENCH -> "bench_broken"; case REMAINS -> "king_core_broken"; default -> "traveller_note"; });
         if (kind == Kind.ANCHOR) { moss = read("stone_moss"); carved = read("stone_revealed"); }
         if (kind == Kind.BENCH) repaired = read("bench_repaired");
@@ -56,6 +56,10 @@ public final class ChapterObject extends SuperObject {
         return "ENTER: " + name;
     }
     @Override public boolean onPlayerInteract(GamePanel gp, Player player) {
+        if (kind == Kind.VILLAGE_PATH) {
+            gp.levelManager.returnThroughGate();
+            return true;
+        }
         if (gp.campaign.inCombat()) { gp.ui.showMessage("In combat: interaction locked"); return true; }
         if (gp.narrative.enabled()) {
             switch (kind) {

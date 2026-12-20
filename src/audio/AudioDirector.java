@@ -69,7 +69,7 @@ public final class AudioDirector implements AutoCloseable {
         if(closed)return;
         double dt=Math.max(0,Math.min(1,seconds));
         if(gp.gameState!=GameState.MOD_MENU)preview=-1;
-        boolean overlay=gp.gameState==GameState.PAUSED||gp.gameState==GameState.MOD_MENU||gp.gameState==GameState.SHOP||gp.gameState==GameState.QUESTS||gp.gameState==GameState.SKILLS||gp.gameState==GameState.MAP||gp.gameState==GameState.CHOICE;
+        boolean overlay=gp.gameState==GameState.PAUSED||gp.gameState==GameState.MOD_MENU||gp.gameState==GameState.SHOP||gp.gameState==GameState.QUESTS||gp.gameState==GameState.SKILLS||gp.gameState==GameState.MAP||gp.gameState==GameState.CHOICE||gp.gameState==GameState.INVENTORY;
         if(!overlay||sceneTrack<0)sceneTrack=contextTrack();
         int wanted=preview>=0?preview:sceneTrack;
         if(wanted!=current){

@@ -44,6 +44,8 @@ public final class NarrativeDirector {
     public void clearPendingTalk(){pendingTalk="";}
     public void trackTalk(NPC npc) { pendingTalk=npcId(npc); }
     public void dialogueEnded() { if(!pendingTalk.isEmpty()){String id=pendingTalk;pendingTalk="";commit(()->state.set("talk."+id));} }
+    private final Set<String> occupied = new HashSet<>();
+    private final Set<String> currentAreas = new HashSet<>();
     private int clockFrame;
     public NarrativeDirector(GamePanel gp) {
         this.gp = gp;
@@ -94,6 +96,8 @@ public final class NarrativeDirector {
                 ||!gp.campaign.started()&&!gp.storyFlags.isPrologueBytEncounterCompleted())return;
         if(++clockFrame>=Math.max(1,number("clock.framesPerSecond",60))){clockFrame=0;state.tick();}
     }
+    public boolean hasTorch() { return state.has("item.torch"); }
+    public boolean torchLit() { return hasTorch() && daylight() && state.night()>=0.5f; }
     public boolean daylight() { return Arrays.asList(list("daylight.maps")).contains(gp.tileM.currentMapPath()); }
     public boolean busy() { return !running.isEmpty(); }
     public String running() { return running; }
@@ -153,31 +157,65 @@ public final class NarrativeDirector {
             for(String comment:list("room."+room+".comments"))
                 if(!state.has("scene."+comment)&&matches(get("scene."+comment+".when"))&&playable(comment)) { play(comment); return; }
         }
+        currentAreas.clear();
+        try {
+            if (startAreaScene()) return;
+        } finally {
+            occupied.clear();
+            occupied.addAll(currentAreas);
+        }
+        showPendingPopup();
+    }
+    private boolean startAreaScene() {
         for(String id:list("triggers")) {
             String p="trigger."+id+".";
             if(!get(p+"map").equals(gp.tileM.currentMapPath()) || !matches(get(p+"when")))continue;
             Rectangle area=new Rectangle(number(p+"x",0)*gp.tileSize,number(p+"y",0)*gp.tileSize,number(p+"w",1)*gp.tileSize,number(p+"h",1)*gp.tileSize);
-            if(area.intersects(new Rectangle(gp.player.worldX,gp.player.worldY,gp.tileSize,gp.tileSize)) && !gp.campaign.inCombat()) { play(get(p+"scene"));return; }
+            if(area.intersects(new Rectangle(gp.player.worldX,gp.player.worldY,gp.tileSize,gp.tileSize)) && canEnter(p)) { play(get(p+"scene"));return true; }
         }
-        for(String id:list("autoScenes")) if(autoReady(id)) { play(id); return; }
+        for(String id:list("autoScenes")) if(autoReady(id)) { play(id); return true; }
+        return false;
+    }
+    public boolean legacyAnchorReady(boolean inside) {
+        if (!inside) {
+            occupied.remove("legacyAnchor");
+            return false;
+        }
+        if (!gp.campaign.inCombat()) return true;
+        if (occupied.add("legacyAnchor")) gp.ui.showMessage(get("ui.quest.combat"));
+        return false;
+    }
+    private boolean canEnter(String key) {
+        currentAreas.add(key);
+        if (!gp.campaign.inCombat()) return true;
+        if (!occupied.contains(key)) gp.ui.showMessage(get("ui.quest.combat"));
+        return false;
+    }
+    private void showPendingPopup() {
         if(gp.player.mining()||gp.player.isScriptedHold())return;
         for(String id:list("popups")) if(!state.has("popup."+id) && matches(get("popup."+id+".when"))) {
-            gp.narrativeView.show(get("popup."+id+".title"),get("popup."+id+".text"),number("popup."+id+".frames",0),()->commit(()->state.set("popup."+id)));
+            showPopup(id,false);
             return;
         }
+    }
+    public void showPopup(String id, boolean preview) {
+        String key="popup."+id;
+        gp.narrativeView.show(get(key+".title"),get(key+".text"),get(key+".image"),number(key+".frames",0),()->{
+            if(!preview && commit(()->state.set(key)))showPendingPopup();
+        });
     }
     private boolean autoReady(String id) {
         String p="scene."+id+".";
         if(state.has("scene."+id)||!matches(get(p+"when"))||!playable(id))return false;
         if(!get(p+"map").isBlank()&&!get(p+"map").equals(gp.tileM.currentMapPath()))return false;
-        if(!get(p+"combat").equals("true")&&gp.campaign.inCombat())return false;
+        boolean combatAllowed = get(p+"combat").equals("true");
         if(gp.player.isScriptedHold())return false;
         String area=get(p+"area");
-        if(area.isBlank())return true;
+        if(area.isBlank())return combatAllowed || !gp.campaign.inCombat();
         String[] v=area.split(",");
         Rectangle r=new Rectangle((int)Math.round(Double.parseDouble(v[0].trim())*gp.tileSize),(int)Math.round(Double.parseDouble(v[1].trim())*gp.tileSize),
                 (int)Math.round(Double.parseDouble(v[2].trim())*gp.tileSize),(int)Math.round(Double.parseDouble(v[3].trim())*gp.tileSize));
-        return r.intersects(new Rectangle(gp.player.worldX,gp.player.worldY,gp.tileSize,gp.tileSize));
+        return r.intersects(new Rectangle(gp.player.worldX,gp.player.worldY,gp.tileSize,gp.tileSize)) && (combatAllowed || canEnter(p));
     }
     public boolean playable(String id) { return !get("scene."+id+".script").isBlank()||!get("scene."+id+".lines").isBlank(); }
     private int number(String key,int fallback) { try{return Integer.parseInt(get(key));}catch(NumberFormatException e){return fallback;} }
@@ -503,6 +541,7 @@ public final class NarrativeDirector {
     public void load(Properties p) {
         completion=null;running="";pendingInterior="";pendingTalk="";clockFrame=0;moving=false;disarmed.clear();
         gp.sceneCamera.reset();gp.narrativeView.reset();
+        occupied.clear();
         state.load(p);
         boolean legacy=!p.containsKey("narrative.version"), sage=Boolean.parseBoolean(p.getProperty("campaign.sage","false"));
         if(legacy && (sage || Boolean.parseBoolean(p.getProperty("story.bytCompleted","false")))) {
@@ -513,8 +552,10 @@ public final class NarrativeDirector {
         int version;
         try { version=Integer.parseInt(p.getProperty("narrative.version","0").trim()); } catch(NumberFormatException e) { version=0; }
         if(enabled() && version<2) migrateScenes(p);
+        if(state.has("departure.ready") || state.has("scene.prepare"))state.set("item.torch");
         if(enabled()) {
             gp.questLog.configureStages(data);
+            gp.questLog.restoreRewards(gp);
             for(String house:p.getProperty("quests.houses","").split(","))if(!house.isBlank())state.set("visit."+house);
         }
     }

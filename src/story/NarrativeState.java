@@ -5,7 +5,7 @@ import java.util.*;
 /** Slot-local knowledge. IDs come from resource definitions, never from displayed text. */
 public final class NarrativeState {
     private final Set<String> facts = new TreeSet<>();
-    private long ticks = 8 * 60 * 60L;
+    private long ticks = world.DayCycle.SUNRISE_SECONDS;
     public boolean has(String id) { return facts.contains(id); }
     public void set(String id) { if (!id.isBlank()) facts.add(id); }
     public void remove(String id) { facts.remove(id); }
@@ -46,7 +46,7 @@ public final class NarrativeState {
     public void load(Properties p) {
         facts.clear();
         for (String id : p.getProperty("narrative.facts", "").split(",")) if (!id.isBlank()) facts.add(id);
-        try { ticks = Math.max(0, Long.parseLong(p.getProperty("narrative.ticks", "28800"))); }
-        catch (NumberFormatException e) { ticks = 28800; }
+        try { ticks = Math.max(0, Long.parseLong(p.getProperty("narrative.ticks", Long.toString(world.DayCycle.SUNRISE_SECONDS)))); }
+        catch (NumberFormatException e) { ticks = world.DayCycle.SUNRISE_SECONDS; }
     }
 }

@@ -121,7 +121,10 @@ public class Enemy_SlimeKing extends Enemy {
         super(gp);
         direction = "idle";
         setupEnemyStats("Slime King", MAX_HEALTH, 1, 1);
-        mushroomValue = 40;
+        if (gp.campaign.started() && gp.narrative.enabled()) {
+            mushroomValue = 0;
+            experienceValue = 0;
+        } else mushroomValue = 40;
         setupCollisionAreas(
                 new Rectangle(-40, 8, 128, 40),
                 new Rectangle(-48, -52, 144, 100)

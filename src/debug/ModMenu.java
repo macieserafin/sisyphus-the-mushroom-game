@@ -75,6 +75,7 @@ public class ModMenu {
         pages.put(Page.LIFE,List.of(
             new Item(()->"Czas: "+gp.narrative.state.time()+" / powrót: "+gp.campaign.returnPoint().map(),()->{}),
             new Item(()->"Czas [ / ] ±30 min (gra z zapisem): "+on(gp.debugSettings.timeKeys()),()->gp.debugSettings.toggleTimeKeys()),
+            item("Ścieżka powrotna pod bramę wioski",()->narrativePreview(()->gp.campaign.debugLifeCycle(false))),
             item("Początek lasu — przed kotwicą",()->narrativePreview(()->gp.campaign.debugLifeCycle(false))),
             item("Las — związana kotwica",()->narrativePreview(()->gp.campaign.debugLifeCycle(true))),
             item("Powalenie → blink → odrodzenie w miejscu (stan zostaje)",()->narrativePreview(()->{
@@ -88,13 +89,31 @@ public class ModMenu {
             item("Zachód słońca — godzina 19",()->narrativePreview(()->gp.narrative.state.hour(19))),
             item("Noc — godzina 00",()->narrativePreview(()->gp.narrative.state.hour(0))),
             item("Dodaj godzinę",()->narrativePreview(()->gp.narrative.state.advanceHour())),
+            item("Przedpołudnie — godzina 09",()->narrativePreview(()->gp.narrative.state.hour(9))),
+            item("Popołudnie — godzina 16",()->narrativePreview(()->gp.narrative.state.hour(16))),
+            new Item(()->"Oświetlenie dzienne (porównanie): "+(gp.lighting.dayGrade()?"NOWE":"STARE"),()->gp.lighting.toggleDayGrade()),
+            new Item(()->"Dzień — złota mgiełka: "+on(gp.lighting.dayHaze()),()->gp.lighting.toggleDayHaze()),
+            new Item(()->"Dzień — promienie słońca: "+on(gp.lighting.sunRays()),()->gp.lighting.toggleSunRays()),
+            new Item(()->"Dzień — plamy światła pod liśćmi: "+on(gp.lighting.dapple()),()->gp.lighting.toggleDapple()),
+            new Item(()->"Dzień — pyłki w promieniach: "+on(gp.lighting.dayMotes()),()->gp.lighting.toggleDayMotes()),
+            new Item(()->"Dzień — cienie od słońca: "+on(gp.lighting.sunShadows()),()->gp.lighting.toggleSunShadows()),
+            item("Rano — godzina 08:30",()->narrativePreview(()->{gp.narrative.state.hour(8);gp.narrative.state.shiftMinutes(30);})),
+            item("Wczesne popołudnie — godzina 14",()->narrativePreview(()->gp.narrative.state.hour(14))),
             item("Zakończ podgląd — odtwórz stan",()->{gp.narrative.cancel();gp.forest.endPreview();returnState=GameState.PLAYING;close();}),
             item("Wstecz",this::back)));
         pages.put(Page.REWORK, List.of(
             new Item(()->"Etap: "+gp.chapterOne.stage(),()->feedback=gp.narrative.status()),
             item("Przebudzenie od początku (podgląd)",()->narrativePreview(()->gp.narrative.debug("begin"))),
             item("Wioska — cztery wizyty zaliczone",()->narrativePreview(()->gp.chapterOne.debug("visits"))),
-            item("Dom Aldousa — przygotowanie wyprawy",()->narrativePreview(()->gp.chapterOne.debug("prepare"))),
+            item("Pochodnia w drugiej ręce nocą",()->narrativePreview(()->{
+                gp.campaign.debugLifeCycle(false);
+                gp.narrative.state.hour(0);
+                gp.narrative.event("item.torch");
+            })),
+            item("Dodaj pochodnię",()->narrativePreview(()->gp.narrative.event("item.torch"))),
+            item("Zabierz pochodnię",()->narrativePreview(()->gp.narrative.state.remove("item.torch"))),
+            item("U Aldousa: rozmowa o broni i wręczenie pochodni",()->narrativePreview(()->gp.chapterOne.debug("prepare"))),
+            item("Kowal wręcza kilof",()->narrativePreview(()->gp.chapterOne.debug("pickaxe"))),
             item("Wprowadzenia zadań — wyzeruj (kowal, Ilse, Kuro)",()->narrativePreview(()->gp.chapterOne.debug("intros"))),
             item("Wprowadzenia — uzbrój ponownie bez odchodzenia",()->narrativePreview(()->gp.chapterOne.debug("rearm"))),
             item("Sen — dom Aldousa i łóżko",()->narrativePreview(()->gp.chapterOne.debug("bed"))),
@@ -104,6 +123,7 @@ public class ModMenu {
             item("Stanowisko — lektura i pokaz regeneracji",()->narrativePreview(()->gp.chapterOne.debug("station"))),
             item("Ruda — kilof przyznany, przy złożu",()->narrativePreview(()->gp.chapterOne.debug("ore"))),
             item("Teren Kuro — scena wąwozu",()->narrativePreview(()->gp.chapterOne.debug("dojo"))),
+            item("Odtwórz skrzynię z sercem w grocie i podejdź",()->narrativePreview(gp.forest::previewGrotto)),
             item("Kamień — scena odkrycia",()->narrativePreview(()->gp.chapterOne.debug("stone"))),
             item("Powrót na plac i rozmowa o kotwicach",()->narrativePreview(()->gp.chapterOne.debug("arrival"))),
             item("Kotwica — menu podróży",()->narrativePreview(()->gp.chapterOne.debug("travel"))),
@@ -114,6 +134,7 @@ public class ModMenu {
             item("Arena po pokonaniu Króla — światło i szczątki",()->narrativePreview(()->gp.chapterOne.debug("kingCleared"))),
             item("Raport u Aldousa",()->narrativePreview(()->gp.chapterOne.debug("report"))),
             item("Napisy końca rozdziału",()->narrativePreview(()->gp.chapterOne.debug("titles"))),
+            item("Pierwsza porażka z Królem",()->narrativePreview(()->gp.narrative.debug("scene:kingDefeat"))),
             item("Pierwsza porażka — reakcja",()->narrativePreview(()->gp.chapterOne.debug("defeat"))),
             new Item(()->"Dokument: "+reworkDocumentId()+" (A/D, Enter: czytaj)",()->narrativePreview(()->gp.narrative.reread(reworkDocumentId())),d->reworkDocument+=d),
             item("Zakończ podgląd — odtwórz zapis",()->{gp.narrative.cancel();gp.titleCard.clear();gp.chapterOne.resetPresentation();gp.worldMap.resetPreview();gp.forest.endPreview();returnState=GameState.PLAYING;close();}),
@@ -137,6 +158,11 @@ public class ModMenu {
             item("Mapa (M) — zoom, Spacja: gracz, Home: całość",()->narrativePreview(()->gp.worldMap.open())),
             item("Mapa — wszystkie znaczniki",()->narrativePreview(()->gp.worldMap.debugAll())),
             item("Wyzeruj mgłę mapy i minimapy (poza lobby)",()->narrativePreview(()->gp.exploration.clear(gp.tileM.currentMapPath()))),
+            item("Quest w pobliżu podczas walki",()->playAction(()->gp.ui.showMessage(gp.narrative.get("ui.quest.combat")))),
+            item("Samouczek: znaczniki zadań",()->narrativePreview(()->gp.narrative.showPopup("quests",true))),
+            item("Samouczek: dzień i noc",()->narrativePreview(()->gp.narrative.showPopup("dayNight",true))),
+            item("Samouczek: walka w lesie",()->narrativePreview(()->gp.narrative.showPopup("forestCombat",true))),
+            item("Samouczek: trening u Kuro",()->narrativePreview(()->gp.narrative.showPopup("kuro",true))),
             item("Test popupu",()->narrativePreview(()->gp.narrative.debug("popup"))),
             item("Dodaj godzinę (podgląd)",()->narrativePreview(()->gp.narrative.debug("hour"))),
             item("Test ujęcia kamery",()->narrativePreview(()->gp.sceneCamera.move(gp.player.worldX,gp.player.worldY-200,45))),
@@ -240,6 +266,8 @@ public class ModMenu {
                 item("Wstecz", this::back)));
         pages.put(Page.PROGRESS, List.copyOf(progress));
         pages.put(Page.QUESTS, List.of(
+                item("Pokaż nagrodę za zadanie kowala", () -> playAction(() ->
+                        gp.ui.showMessage(gp.questLog.rewardText(gp.narrative.definitions(),"forest_smith")))),
                 item("Otwórz dziennik (J)", () -> playAction(() -> gp.questMenu.open())),
                 item("Otwórz notatki (N)", () -> playAction(() -> gp.questMenu.openNotes())),
                 item("Otwórz ekwipunek (I)", () -> playAction(() -> gp.relics.open())),
@@ -325,6 +353,15 @@ public class ModMenu {
             relicRows.add(new Item(() -> "Wyposażenie: " + relic.title() + " " + on(gp.relics.active(relic)),
                     () -> feedback = gp.relics.toggle(relic) ? "Zmieniono wyposażenie" : "Wymaga przedmiotu i braku walki"));
         }
+        relicRows.add(item("Pokaż przykładowy ekwipunek", () -> narrativePreview(() -> {
+            for (var item : Relics.Item.values()) gp.relics.grant(item);
+            gp.relics.toggle(Relics.Item.RESIN);
+            gp.relics.toggle(Relics.Item.THREAD);
+            gp.narrative.event("item.torch");
+            gp.player.hasKey=1;
+            gp.forest.debugAddIron(4);
+            gp.inventory.open();
+        })));
         relicRows.add(item("Otwórz ekwipunek (I)", () -> playAction(() -> gp.relics.open())));
         relicRows.add(item("Wstecz", this::back));
         pages.put(Page.RELICS, List.copyOf(relicRows));

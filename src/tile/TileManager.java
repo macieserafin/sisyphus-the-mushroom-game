@@ -4,6 +4,7 @@ import entity.enemy.Enemy;
 import main.GamePanel;
 
 import java.awt.*;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
@@ -130,6 +131,7 @@ public class TileManager {
 
     public void draw(Graphics2D g2) {
         animationTick++;
+        gp.lighting.prepareTiles();
 
         int startCol = Math.max(0, (gp.player.worldX - gp.player.screenX) / gp.tileSize - 1);
         int endCol = Math.min(worldCols - 1, (gp.player.worldX + gp.screenWidth - gp.player.screenX) / gp.tileSize + 1);
@@ -141,7 +143,7 @@ public class TileManager {
                 int screenX = worldCol * gp.tileSize - gp.player.worldX + gp.player.screenX;
                 int screenY = worldRow * gp.tileSize - gp.player.worldY + gp.player.screenY;
 
-                g2.drawImage(tile[mapTileNum[worldCol][worldRow]].frame(animationTick), screenX, screenY, gp.tileSize, gp.tileSize, null);
+                g2.drawImage(shade(tile[mapTileNum[worldCol][worldRow]].frame(animationTick)), screenX, screenY, gp.tileSize, gp.tileSize, null);
                 edges.drawEdges(g2, this, worldCol, worldRow, screenX, screenY, gp.tileSize);
             }
         }
@@ -154,9 +156,13 @@ public class TileManager {
                 }
                 int screenX = worldCol * gp.tileSize - gp.player.worldX + gp.player.screenX;
                 int screenY = worldRow * gp.tileSize - gp.player.worldY + gp.player.screenY;
-                gp.ambience.drawTile(g2, tile[object].frame(animationTick), object, tile[object], worldCol, worldRow, screenX, screenY);
+                gp.ambience.drawTile(g2, shade(tile[object].frame(animationTick)), object, tile[object], worldCol, worldRow, screenX, screenY);
             }
         }
+    }
+
+    BufferedImage shade(BufferedImage image) {
+        return gp.lighting.shadeTile(image);
     }
 
     public void drawOverhead(Graphics2D g2) {
@@ -175,7 +181,7 @@ public class TileManager {
                 int screenX = worldCol * gp.tileSize - gp.player.worldX + gp.player.screenX;
                 int screenY = worldRow * gp.tileSize - gp.player.worldY + gp.player.screenY;
                 g2.setComposite(AlphaComposite.SrcOver.derive(overheadOpacity(screenX, screenY)));
-                gp.ambience.drawTile(g2, tile[object].frame(animationTick), object, tile[object], worldCol, worldRow, screenX, screenY);
+                gp.ambience.drawTile(g2, shade(tile[object].frame(animationTick)), object, tile[object], worldCol, worldRow, screenX, screenY);
             }
         }
         g2.setComposite(old);

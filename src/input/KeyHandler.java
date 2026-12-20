@@ -67,7 +67,7 @@ public class KeyHandler implements KeyListener {
 
         if(code==KeyEvent.VK_F1 && gp.gameState!=GameState.MOD_MENU){if(gp.developer.debugMenu())gp.modMenu.open();return;}
         if(code==KeyEvent.VK_ENTER) {
-            if(confirmHeld && (gp.narrativeView.modal() || gp.gameState==GameState.DIALOGUE || gp.gameState==GameState.CUTSCENE || gp.gameState==GameState.CHOICE))return;
+            if(confirmHeld && (gp.narrativeView.modal() || gp.gameState==GameState.DIALOGUE || gp.gameState==GameState.CUTSCENE || gp.gameState==GameState.CHOICE || gp.gameState==GameState.INVENTORY))return;
             confirmHeld=true;
         }
         if (code == KeyEvent.VK_ESCAPE && gp.narrativeView.documentVisible() && gp.narrativeView.closable()
@@ -87,6 +87,7 @@ public class KeyHandler implements KeyListener {
                 return;
             }
         }
+        if (gp.gameState == GameState.INVENTORY) { gp.inventory.key(code); return; }
         if (gp.gameState == GameState.MAP) { gp.worldMap.key(code); return; }
         if (gp.gameState == GameState.CHOICE) { gp.choiceMenu.handle(code); return; }
         if(code==KeyEvent.VK_ESCAPE && gp.narrative.busy()){gp.narrative.requestSkip();return;}

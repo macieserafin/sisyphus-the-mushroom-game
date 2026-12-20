@@ -33,6 +33,7 @@ public final class SpriteSheet {
     private final BufferedImage[][] frames;
     private final Point[][] hands;
     private final Point[][] shoulders;
+    private final Point[][] torches;
     private final Map<String, Color> armColors = new HashMap<>();
 
     private Properties properties = new Properties();
@@ -62,6 +63,7 @@ public final class SpriteSheet {
 
         hands = readPoints(props, "hand");
         shoulders = readPoints(props, "shoulder");
+        torches = readPoints(props, "torch");
         armReach = Double.parseDouble(props.getProperty("arm.reach", "0").trim());
         for (String key : props.stringPropertyNames()) {
             if (key.startsWith("arm.") && props.getProperty(key).trim().startsWith("#")) {
@@ -133,13 +135,13 @@ public final class SpriteSheet {
         int col = Math.floorMod(index, frameCount);
         switch (directions) {
             case 1:
-                return new Frame(this, frames[0][col], hands[0][col], shoulders[0][col], false, col);
+                return new Frame(this, 0, col, false);
             case 5:
                 Direction8 east = dir.mirroredToEast();
                 int row = fiveRow(east);
-                return new Frame(this, frames[row][col], hands[row][col], shoulders[row][col], east != dir, col);
+                return new Frame(this, row, col, east != dir);
             default:
-                return new Frame(this, frames[dir.ordinal()][col], hands[dir.ordinal()][col], shoulders[dir.ordinal()][col], false, col);
+                return new Frame(this, dir.ordinal(), col, false);
         }
     }
 
@@ -169,14 +171,24 @@ public final class SpriteSheet {
         public final int index;
         private final Point hand;
         private final Point shoulder;
+        private final Point torch;
 
-        Frame(SpriteSheet sheet, BufferedImage image, Point hand, Point shoulder, boolean mirrored, int index) {
+        Frame(SpriteSheet sheet, int row, int index, boolean mirrored) {
             this.sheet = sheet;
-            this.image = image;
-            this.hand = hand;
-            this.shoulder = shoulder;
+            this.image = sheet.frames[row][index];
+            this.hand = sheet.hands[row][index];
+            this.shoulder = sheet.shoulders[row][index];
+            this.torch = sheet.torches[row][index];
             this.mirrored = mirrored;
             this.index = index;
+        }
+
+        public int torchX() {
+            return mirrored ? sheet.frameWidth - 1 - torch.x : torch.x;
+        }
+
+        public int torchY() {
+            return torch.y;
         }
 
         public boolean hasHand() {

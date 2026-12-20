@@ -12,5 +12,6 @@ public enum GameState {
     SHOP,
     QUESTS,
     CHOICE,
+    INVENTORY,
     SKILLS
 }
